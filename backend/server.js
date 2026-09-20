@@ -49,6 +49,14 @@ db.serialize(() => {
   app.use('/api', usuariosRouter);
 
 // =====================================================
+// ENDPOINTS DE ESTADOS
+// =====================================================
+
+  // Importar router de estados
+  const estadosRouter = require('./endpoints/estados.js')(db);
+  app.use('/api/estados', estadosRouter);
+
+// =====================================================
 // ENDPOINTS DE PRODUCTOS
 // =====================================================
 
@@ -235,13 +243,7 @@ app.put('/api/productos/:id/estado', (req, res) => {
 });
 
 
-// =====================================================
-// ENDPOINTS DE ESTADOS
-// =====================================================
 
-  // Importar router de estados
-  const estadosRouter = require('./endpoints/estados.js')(db);
-  app.use('/api/estados', estadosRouter);
 
 
 // =====================================================
