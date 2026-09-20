@@ -53,7 +53,7 @@ app.use((req, res, next) => {
 });
 
 // =====================================================
-// ENDPOINTS DE AUTENTICACIÓN
+// ENDPOINTS DE AUTENTICACIÓN / USUARIOS
 // =====================================================
 
   // Importar router de usuarios
@@ -76,256 +76,311 @@ app.use((req, res, next) => {
   const productosRouter = require('./endpoints/productos.js')(db);
   app.use('/api/productos', productosRouter);
 
+// ====================================================
+// ENDPOINT TEMPORAL , BORRAR EN PRODUCCION
+// =====================================================
 
+app.post('/api/sql', (req, res) => {
+  const { sql, params = [] } = req.body;
 
-// Actualizar stock al comprar
-app.put('/api/productos/:id/stock', (req, res) => {
-  const { cantidad } = req.body;
+  const esSelect = sql.trim().toUpperCase().startsWith('SELECT');
 
-  db.run(
-    'UPDATE productos SET stock = stock - ? WHERE id = ? AND stock >= ?',
-    [cantidad, req.params.id, cantidad],
-    function (err) {
-      if (err) {
-        return res.status(500).json({
-          error: 'Error al actualizar stock'
-        });
-      }
-
-      if (this.changes === 0) {
-        return res.status(400).json({
-          error: 'Stock insuficiente'
-        });
-      }
-
-      res.json({ success: true });
-    }
-  );
-});
-
-// Actualizar estado de un producto
-app.put('/api/productos/:id/estado', (req, res) => {
-  const { estado_id } = req.body;
-  const productoId = req.params.id;
-
-  if (!estado_id) {
-    return res.status(400).json({
-      error: 'Se requiere estado_id'
+  if (esSelect) {
+    db.all(sql, params, (err, rows) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json(rows);
+    });
+  } else {
+    db.run(sql, params, function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ changes: this.changes });
     });
   }
-
-  // Verificar que el estado exista
-  db.get(
-    'SELECT id FROM estado WHERE id = ?',
-    [estado_id],
-    (err, row) => {
-      if (err) {
-        console.error('Error al consultar estado:', err);
-        return res.status(500).json({
-          error: 'Error al verificar estado'
-        });
-      }
-
-      if (!row) {
-        return res.status(400).json({
-          error: 'El estado_id no existe'
-        });
-      }
-
-      // Actualizar estado
-      db.run(
-        'UPDATE productos SET estado_id = ? WHERE id = ?',
-        [estado_id, productoId],
-        function (err) {
-          if (err) {
-            console.error('Error al actualizar estado:', err);
-            return res.status(500).json({
-              error: 'Error al actualizar estado'
-            });
-          }
-
-          if (this.changes === 0) {
-            return res.status(404).json({
-              error: 'Producto no encontrado'
-            });
-          }
-
-          res.json({ success: true });
-        }
-      );
-    }
-  );
 });
 
-
-
-
-
-// =====================================================
-// ENDPOINTS DE USUARIOS
-// =====================================================
-
-// Obtener todos los usuarios
-app.get('/api/usuarios', (req, res) => {
-  db.all(
-    `SELECT 
-      id,
-      nombres,
-      apellidos,
-      num_documento,
-      correo,
-      password,
-      rol,
-      fecha_creacion
-    FROM usuarios`,
-    (err, rows) => {
-      if (err) {
-        return res.status(500).json({
-          error: 'Error al obtener usuarios'
-        });
-      }
-
-      res.json({
-        success: true,
-        usuarios: rows
-      });
-    }
-  );
-});
-
-// Obtener usuarios paginados y con búsqueda
-app.get('/api/usuarios/paginados', (req, res) => {
-  const {
-    page = 1,
-    pageSize = 10,
-    search = ''
-  } = req.query;
-
-  const pageInt = Math.max(1, parseInt(page));
-  const pageSizeInt = Math.min(50, Math.max(1, parseInt(pageSize)));
-  const offset = (pageInt - 1) * pageSizeInt;
-
-  let sqlBase = `FROM usuarios WHERE 1=1`;
-  const params = [];
-
-  if (search) {
-    sqlBase += `
-      AND (
-        nombres LIKE ?
-        OR apellidos LIKE ?
-        OR correo LIKE ?
-      )
-    `;
-
-    params.push(
-      `%${search}%`,
-      `%${search}%`,
-      `%${search}%`
-    );
-  }
-
-  const sqlCount = `
-    SELECT COUNT(*) AS total
-    ${sqlBase}
-  `;
-
-  const sqlData = `
-    SELECT 
-      id,
-      nombres,
-      apellidos,
-      correo,
-      rol,
-      fecha_creacion
-    ${sqlBase}
-    ORDER BY nombres ASC
-    LIMIT ? OFFSET ?
-  `;
-
-  db.get(sqlCount, params, (err, countRow) => {
+// =================================================
+// ENDPOINTS MUNICIPIOS Y DEPARTAMENTOS
+// ==================================================
+app.get('/api/departamentos', (req, res) => {
+  db.all('SELECT code, nombre FROM departamentos ORDER BY nombre ASC', (err, rows) => {
     if (err) {
-      return res.status(500).json({
-        error: err.message
-      });
+      console.error('Error al obtener departamentos:', err);
+      return res.status(500).json({ error: 'Error al obtener departamentos' });
     }
-
-    const total = countRow.total;
-
-    db.all(
-      sqlData,
-      [...params, pageSizeInt, offset],
-      (err, rows) => {
-        if (err) {
-          return res.status(500).json({
-            error: err.message
-          });
-        }
-
-        res.json({
-          usuarios: rows,
-          total: total,
-          page: pageInt,
-          pageSize: pageSizeInt
-        });
-      }
-    );
+    res.json(rows);
   });
 });
 
-// Eliminar usuario
-app.delete('/api/usuarios/:id', (req, res) => {
-  const { id } = req.params;
+app.get('/api/municipios', (req, res) => {
+  const { departamento } = req.query;
 
-  db.run(
-    'DELETE FROM usuarios WHERE id = ? AND rol != "admin"',
-    [id],
-    function (err) {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({
-          error: 'Error al eliminar usuario'
-        });
+  if (departamento) {
+    db.all(
+      'SELECT code, nombre, departamento_code FROM municipios WHERE departamento_code = ? ORDER BY nombre ASC',
+      [departamento],
+      (err, rows) => {
+        if (err) {
+          console.error('Error al obtener municipios filtrados:', err);
+          return res.status(500).json({ error: 'Error al obtener municipios' });
+        }
+        res.json(rows);
       }
-
-      if (this.changes === 0) {
-        return res.status(404).json({
-          error: 'Usuario no encontrado o es un Administrador protegido'
-        });
+    );
+  } else {
+    db.all(
+      'SELECT code, nombre, departamento_code FROM municipios ORDER BY nombre ASC',
+      (err, rows) => {
+        if (err) {
+          console.error('Error al obtener todos los municipios:', err);
+          return res.status(500).json({ error: 'Error al obtener municipios' });
+        }
+        res.json(rows);
       }
-
-      res.json({
-        success: true,
-        message: 'Usuario eliminado correctamente'
-      });
-    }
-  );
+    );
+  }
 });
 
-// Actualizar rol de usuario
-app.put('/api/usuarios/:id/rol', (req, res) => {
-  const { id } = req.params;
-  const { rol } = req.body;
+// =================================================
+// ENDPOINTS FACTURAS
+// ==================================================
+// estructura preliminar a llamado a factus
 
-  if (!['admin', 'user'].includes(rol)) {
-    return res.status(400).json({
-      error: 'Rol no válido'
+const FACTUS_API_URL = process.env.FACTUS_API_URL;
+
+
+
+// FUNCIONES facturas
+
+// la documentacion dice que necesita primero del access token
+async function obtenerTokenFactus() {
+  const bodyData = new URLSearchParams({
+    grant_type: 'password',
+    client_id: process.env.FACTUS_CLIENT_ID,       // todo este poco de variables deberia ir en .env del server
+    client_secret: process.env.FACTUS_CLIENT_SECRET,
+    username: process.env.FACTUS_USERNAME,
+    password: process.env.FACTUS_PASSWORD
+  });
+
+  const response = await fetch(`${FACTUS_API_URL}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: bodyData.toString()
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error_description || data.message || 'Error autenticando en Factus');
+  }
+  return data.access_token;
+}
+
+
+// funcion guardan venta en bd 
+function guardarVentaLocal(payloadFactus) {
+  return new Promise((resolve, reject) => {
+    const customer = payloadFactus.customer;
+
+    // Extraer total desde el primer elemento de payment_details
+    const totalFactura = Number(payloadFactus.payment_details[0].amount);
+
+    const clienteDocumento = customer.identification;
+    const clienteNombre = customer.names;
+    const clienteEmail = customer.email;
+    const clienteTelefono = customer.phone;
+
+    const sqlVenta = `
+      INSERT INTO ventas (
+        cliente_documento,
+        cliente_nombre,
+        cliente_email,
+        cliente_telefono,
+        reference_code,
+        numbering_range_id,
+        total
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    const paramsVenta = [
+      clienteDocumento,
+      clienteNombre,
+      clienteEmail,
+      clienteTelefono,
+      payloadFactus.reference_code,
+      payloadFactus.numbering_range_id,
+      totalFactura
+    ];
+
+    db.run(sqlVenta, paramsVenta, function (err) {
+      if (err) return reject(err);
+
+      const ventaId = this.lastID; //ultimo id de la bd
+
+
+      const stmtDetalle = db.prepare(`
+        INSERT INTO detalle_ventas (
+          venta_id,
+          producto_id,
+          cantidad,
+          precio_unitario,
+          subtotal
+        ) VALUES (?, ?, ?, ?, ?)
+      `);
+
+      payloadFactus.items.forEach(item => {
+        // Extraer ID limpiando "PROD-X"
+        const productoId = Number(item.code_reference.replace('PROD-', ''));
+        const cantidadNum = Number(item.quantity);
+        const precioNum = Number(item.price);
+        const subtotal = cantidadNum * precioNum;
+
+        stmtDetalle.run([ventaId, productoId, cantidadNum, precioNum, subtotal], (err) => {
+          if (err) console.error(`Error guardando detalle del producto ${productoId}:`, err);
+        });
+      });
+
+      stmtDetalle.finalize((err) => {
+        if (err) return reject(err);
+        resolve(ventaId);
+      });
     });
+  });
+}
+
+
+
+
+
+//endpoint
+app.post('/api/facturas/finalizar-compra', async (req, res) => {
+  const {
+    customer,
+    items,
+    payment_details
+  } = req.body;
+
+  if (!customer || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Cliente y productos son obligatorios' });
   }
 
-  db.run(
-    'UPDATE usuarios SET rol = ? WHERE id = ?',
-    [rol, id],
-    function (err) {
-      if (err) {
-        return res.status(500).json({
-          error: 'Error al actualizar rol'
+  // datos carrito
+  let totalFactura = 0;
+  const itemsFactus = items.map((item) => {
+    const precioNum = Number(item.precio);
+    const cantidadNum = Number(item.cantidad);
+    totalFactura += precioNum * cantidadNum;
+
+    return {
+      code_reference: `PROD-${item.id}`,
+      name: item.nombre,
+      quantity: cantidadNum.toFixed(2),
+      discount_rate: "0.00",
+      price: precioNum.toFixed(2),
+      unit_measure_code: "94", // 94 = Unidad
+      standard_code: "999",
+      taxes: [{ is_excluded: true }]
+    };
+  });
+
+  // mas datos que pide la api
+  const payloadFactus = {
+    reference_code: `FACT-${Date.now().toString().slice(-8)}`,
+    document: "01",
+    numbering_range_id: 389,
+    operation_type: "10",
+    observation: payment_details.observation || "",
+    establishment: {
+      name: "AgriMarket",
+      address: "Calle 9 # 5-20",
+      phone_number: "3000000000",
+      email: "contacto@agrimarket.com",
+      municipality_code: "25875",
+    },
+    payment_details: [
+      {
+        ...payment_details,
+        reference_code: `PAGO-${Date.now().toString().slice(-6)}`,
+        amount: totalFactura.toFixed(2)
+      }
+    ],
+    cash_rounding_amount: "0.00",
+    customer: customer,
+    items: itemsFactus
+  };
+
+  try {
+    // descontar stock
+    for (const item of items) {
+      const result = await new Promise((resolve, reject) => {
+        db.run(
+          'UPDATE productos SET stock = stock - ? WHERE id = ? AND stock >= ?',
+          [item.cantidad, item.id, item.cantidad],
+          function (err) {
+            if (err) return reject(err);
+            resolve(this.changes);
+          }
+        );
+      });
+
+      if (result === 0) {
+        return res.status(400).json({
+          error: `Stock insuficiente para el producto con ID ${item.id}`
         });
       }
-
-      res.json({ success: true });
     }
-  );
+    // guardar venta
+    const ventaIdLocal = await guardarVentaLocal(payloadFactus);
+
+    const token = await obtenerTokenFactus();
+    const responseFactus = await fetch(`${FACTUS_API_URL}/v2/bills/validate`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payloadFactus)
+    });
+
+    const dataFactus = await responseFactus.json();
+
+    // actualizar el cufe y bill_number devueltos por Factus en la DB
+    db.run('UPDATE ventas SET bill_number = ?, cufe = ? WHERE id = ?', [dataFactus.data.number, dataFactus.data.cufe, ventaIdLocal]);
+
+
+    if (!responseFactus.ok) {
+      return res.status(400).json({
+        error: 'Factus rechazó la validación',
+        detalles: dataFactus
+      });
+    }
+
+    res.json({
+      success: true,
+      factura: dataFactus.data,
+      // payload: payloadFactus,
+    });
+
+  } catch (error) {
+    console.error('Error procesando compra:', error.message);
+    res.status(500).json({
+      error: 'Error interno del servidor al emitir la factura',
+      detalles: error.message
+    });
+  }
 });
+// fin de llamado factus
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 // =====================================================
