@@ -15,6 +15,9 @@ const crearUsuarios = require('./db/crearUsuarios');
 const crearProductos = require('./db/crearProductos');
 const crearEstado = require('./db/crearEstado');
 const crearVentas = require('./db/crearVentas');
+const crearGeneros = require('./db/crearGenero');
+const crearRoles = require('./db/crearRoles');
+const crearContacto = require('./db/crearContacto.js');
 const crearDepartamentos = require('./db/crearDepartamentos');
 const crearMunicipios = require('./db/crearMunicipios');
 
@@ -23,12 +26,18 @@ db.serialize(() => {
 
   // Activar claves foráneas
   db.run("PRAGMA foreign_keys = ON");
-  crearEstado(db, () => {
-    crearDepartamentos(db, () => {
-      crearMunicipios(db, () => {
-        crearUsuarios(db, () => {
-          crearProductos(db, () => {
-            crearVentas(db);
+  crearContacto(db, () => {
+    crearEstado(db, () => {
+      crearGeneros(db, () => {
+        crearRoles(db, () => {
+          crearDepartamentos(db, () => {
+            crearMunicipios(db, () => {
+              crearUsuarios(db, () => {
+                crearProductos(db, () => {
+                  crearVentas(db);
+                });
+              });
+            });
           });
         });
       });
@@ -342,6 +351,14 @@ db.serialize(() => {
   }
 
 });
+
+// =====================================================
+// ENDPOINTS DE AUTENTICACIÓN
+// =====================================================
+
+// Importar router de usuarios
+const usuariosRouter = require('./endpoints/usuarios.js')(db, bcrypt);
+app.use('/api', usuariosRouter);
 
 // =====================================================
 // ENDPOINTS DE PRODUCTOS
@@ -852,10 +869,10 @@ const FACTUS_API_URL = process.env.FACTUS_API_URL;
 async function obtenerTokenFactus() {
   const bodyData = new URLSearchParams({
     grant_type: 'password',
-    client_id: process.env.FACTUS_CLIENT_ID ,       // todo este poco de variables deberia ir en .env del server
-    client_secret: process.env.FACTUS_CLIENT_SECRET ,
-    username: process.env.FACTUS_USERNAME ,
-    password: process.env.FACTUS_PASSWORD 
+    client_id: process.env.FACTUS_CLIENT_ID,       // todo este poco de variables deberia ir en .env del server
+    client_secret: process.env.FACTUS_CLIENT_SECRET,
+    username: process.env.FACTUS_USERNAME,
+    password: process.env.FACTUS_PASSWORD
   });
 
   const response = await fetch(`${FACTUS_API_URL}/oauth/token`, {
