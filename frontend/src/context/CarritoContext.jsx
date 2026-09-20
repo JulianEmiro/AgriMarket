@@ -1,6 +1,5 @@
 import { createContext, useState, useEffect, useMemo } from "react";
 import { toast } from "react-hot-toast";
-import { generarFactura } from "../components/Factura";
 
 export const CarritoContext = createContext();
 
@@ -57,62 +56,23 @@ export const CarritoProvider = ({ children }) => {
   }, []);
 
   // 🔄 Obtener productos paginados desde el backend
-const obtenerProductosPaginados = async ({
-  page,
-  pageSize,
-  search = "",
-  categoria = "",
-}) => {
-  try {
-    // Usamos el nuevo endpoint /api/productos/paginados
-    const response = await fetch(
-      `https://agrimarket-yfbo.onrender.com/api/productos/paginados?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(
-        search
-      )}&categoria=${encodeURIComponent(categoria)}`
-    );
+  const obtenerProductosPaginados = async ({ page, pageSize, search = "", categoria = "" }) => {
+    try {
+      const response = await fetch(
+        `https://agrimarket-yfbo.onrender.com/api/productos/paginados?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(search)}&categoria=${encodeURIComponent(categoria)}`
+      );
 
-    if (!response.ok) {
-      throw new Error(`Error HTTP: ${response.status}`);
+      if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+      const data = await response.json();
+
+      if (!data.productos || !data.total) throw new Error("Formato de respuesta inválido");
+
+      return { productos: data.productos, total: data.total };
+    } catch (err) {
+      console.error("Error al obtener productos paginados:", err.message);
+      return { productos: [], total: 0 };
     }
-
-    const data = await response.json();
-    
-    // Validamos la estructura de la respuesta
-    if (!data.productos || !data.total) {
-      throw new Error("Formato de respuesta inválido");
-    }
-
-    // data.productos.forEach((p, i) => {
-    //   console.log(`🧺 Producto ${i + 1}:`, {
-    //     nombre: p.nombre,
-    //     imagen: p.imagen,
-    //     precio: p.precio,
-    //     categoria: p.categoria
-    //   });
-    // });
-
-
-    // console.log("Datos paginados recibidos:", {
-    //   página: page,
-    //   porPágina: pageSize,
-    //   productosRecibidos: data.productos.length,
-    //   totalProductos: data.total,
-    //   filtros: { search, categoria }
-    // });
-
-    return {
-      productos: data.productos,
-      total: data.total
-    };
-
-  } catch (err) {
-    console.error("Error al obtener productos paginados:", {
-      error: err.message,
-      params: { page, pageSize, search, categoria }
-    });
-    return { productos: [], total: 0 };
-  }
-};
+  };
 
   // 📦 Categorías dinámicas
   const categorias = useMemo(() => {
@@ -127,105 +87,71 @@ const obtenerProductosPaginados = async ({
       : productos.filter((prod) => prod.categoria === categoriaSeleccionada);
   }, [productos, categoriaSeleccionada]);
 
-  // 🔁 Actualizar stock en backend
-  const actualizarStockBackend = async (productoId, cantidad) => {
-    try {
-      const response = await fetch(
-        `https://agrimarket-yfbo.onrender.com/api/productos/${productoId}/stock`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cantidad }),
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Error al actualizar stock");
-      }
-
-      return true;
-    } catch (err) {
-      console.error("Error al actualizar stock:", err);
-      throw err;
-    }
-  };
-
-  // 🛒 Agregar producto al carrito
-  const agregarAlCarrito = async (producto) => {
+  // 🛒 Agregar producto al carrito (solo estado local)
+  const agregarAlCarrito = (producto) => {
     const productoEnTienda = productos.find((p) => p.id === producto.id);
     if (!productoEnTienda || productoEnTienda.stock < 1) {
       toast.error("Producto agotado");
       return;
     }
 
-    try {
-      await actualizarStockBackend(producto.id, 1);
+    setCarrito((prev) => {
+      const existe = prev.find((item) => item.id === producto.id);
+      return existe
+        ? prev.map((item) =>
+            item.id === producto.id ? { ...item, cantidad: item.cantidad + 1 } : item
+          )
+        : [...prev, { ...producto, cantidad: 1 }];
+    });
 
-      setCarrito((prev) => {
-        const existe = prev.find((item) => item.id === producto.id);
-        return existe
-          ? prev.map((item) =>
-              item.id === producto.id
-                ? { ...item, cantidad: item.cantidad + 1 }
-                : item
-            )
-          : [...prev, { ...producto, cantidad: 1 }];
-      });
+    setProductos((prev) =>
+      prev.map((p) => (p.id === producto.id ? { ...p, stock: p.stock - 1 } : p))
+    );
 
-      setProductos((prev) =>
-        prev.map((p) =>
-          p.id === producto.id ? { ...p, stock: p.stock - 1 } : p
-        )
-      );
-
-      toast.success("Producto agregado al carrito");
-    } catch (err) {
-      toast.error(err.message);
-    }
+    toast.success("Producto agregado al carrito");
   };
 
-  // ❌ Eliminar producto del carrito
-  const eliminarDelCarrito = async (productoId, eliminarTodo = false) => {
+  // ❌ Eliminar producto del carrito (solo estado local)
+  const eliminarDelCarrito = (productoId, eliminarTodo = false) => {
     const productoEnCarrito = carrito.find((item) => item.id === productoId);
     if (!productoEnCarrito) return;
 
     const cantidadARestaurar = eliminarTodo ? productoEnCarrito.cantidad : 1;
 
-    try {
-      await actualizarStockBackend(productoId, -cantidadARestaurar);
+    setCarrito((prev) =>
+      eliminarTodo
+        ? prev.filter((item) => item.id !== productoId)
+        : prev
+            .map((item) =>
+              item.id === productoId ? { ...item, cantidad: item.cantidad - 1 } : item
+            )
+            .filter((item) => item.cantidad > 0)
+    );
 
-      setCarrito((prev) =>
-        eliminarTodo
-          ? prev.filter((item) => item.id !== productoId)
-          : prev
-              .map((item) =>
-                item.id === productoId
-                  ? { ...item, cantidad: item.cantidad - 1 }
-                  : item
-              )
-              .filter((item) => item.cantidad > 0)
-      );
-
-      setProductos((prev) =>
-        prev.map((p) =>
-          p.id === productoId
-            ? { ...p, stock: p.stock + cantidadARestaurar }
-            : p
-        )
-      );
-    } catch (err) {
-      console.error("Error:", err);
-    }
+    setProductos((prev) =>
+      prev.map((p) =>
+        p.id === productoId ? { ...p, stock: p.stock + cantidadARestaurar } : p
+      )
+    );
   };
 
-  // ✅ Finalizar compra
-  const finalizarCompra = () => {
-    const doc = generarFactura(carrito);
-    doc.save(`factura-${Date.now().toString().slice(-6)}.pdf`);
-    setCarrito([]);
-    toast.success("¡Gracias por tu compra! Factura generada");
-    setCarritoVisible(false);
+  // ✅ Finalizar compra (ahí sí actualizas BD)
+  const finalizarCompra = async () => {
+    try {
+      for (const item of carrito) {
+        await fetch(`https://agrimarket-yfbo.onrender.com/api/productos/${item.id}/stock`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cantidad: item.cantidad }),
+        });
+      }
+      setCarrito([]);
+      setCarritoVisible(false);
+      setComprarVisible(true);
+      toast.success("¡Gracias por tu compra!");
+    } catch (err) {
+      toast.error("Error al procesar la compra");
+    }
   };
 
   // 🚫 Inactivar producto
@@ -240,19 +166,14 @@ const obtenerProductosPaginados = async ({
         }
       );
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Error al inactivar producto");
-      }
+      if (!response.ok) throw new Error("Error al inactivar producto");
 
-      // Actualizar localmente
       setProductos((prev) =>
         prev.map((p) => (p.id === productoId ? { ...p, estado_id: 2 } : p))
       );
 
       toast.success("Producto inactivado correctamente");
     } catch (err) {
-      console.error("Error al inactivar producto:", err);
       toast.error("Error al inactivar producto");
     }
   };
@@ -275,7 +196,9 @@ const obtenerProductosPaginados = async ({
         error,
         estados,
         inactivarProducto,
-        obtenerProductosPaginados, // 🔄 nueva función de paginación
+        obtenerProductosPaginados,
+        comprarVisible,
+        setComprarVisible,
       }}
     >
       {children}
