@@ -153,16 +153,6 @@ const obtenerProductosPaginados = async ({
     try {
       await actualizarStockBackend(producto.id, 1);
 
-      setCarrito((prev) => {
-        const existe = prev.find((item) => item.id === producto.id);
-        return existe
-          ? prev.map((item) =>
-              item.id === producto.id
-                ? { ...item, cantidad: item.cantidad + 1 }
-                : item
-            )
-          : [...prev, { ...producto, cantidad: 1 }];
-      });
 
       setProductos((prev) =>
         prev.map((p) =>
@@ -183,41 +173,29 @@ const obtenerProductosPaginados = async ({
 
     const cantidadARestaurar = eliminarTodo ? productoEnCarrito.cantidad : 1;
 
-    try {
-      await actualizarStockBackend(productoId, -cantidadARestaurar);
+    setCarrito((prev) =>
+      eliminarTodo
+        ? prev.filter((item) => item.id !== productoId)
+        : prev
+            .map((item) =>
+              item.id === productoId ? { ...item, cantidad: item.cantidad - 1 } : item
+            )
+            .filter((item) => item.cantidad > 0)
+    );
+    return(cantidadARestaurar)
 
-      setCarrito((prev) =>
-        eliminarTodo
-          ? prev.filter((item) => item.id !== productoId)
-          : prev
-              .map((item) =>
-                item.id === productoId
-                  ? { ...item, cantidad: item.cantidad - 1 }
-                  : item
-              )
-              .filter((item) => item.cantidad > 0)
-      );
-
-      setProductos((prev) =>
-        prev.map((p) =>
-          p.id === productoId
-            ? { ...p, stock: p.stock + cantidadARestaurar }
-            : p
-        )
-      );
-    } catch (err) {
-      console.error("Error:", err);
-    }
   };
 
-  // ✅ Finalizar compra
-  const finalizarCompra = () => {
-    // const doc = generarFactura(carrito);
-    // doc.save(`factura-${Date.now().toString().slice(-6)}.pdf`); //ya no necesitamos PDF
-    // setCarrito([]);
-    // toast.success("¡Gracias por tu compra! Factura generada");
-    setCarritoVisible(false);
-    setComprarVisible(true);
+  // ✅ Finalizar compra (ahí sí actualizas BD)
+  const finalizarCompra = async () => {
+    try {
+      // borré el for que usted puso porque el stock no lo manejo en endpoint desde front sino interno en back en el mismo endpoint que llama a factus
+      setCarritoVisible(false); //anteriormente se le vaciaba carrito porque usted lo ReadableStreamBYOBReader, solo se oculta hasta que se somplete la compra
+      setComprarVisible(true);
+      // toast.success("¡Gracias por tu compra!");esto no porque solo se esta abriendo el form de cmpra ,aun no se formaliza
+    } catch (err) {
+      toast.error("Error al procesar la compra");//no creo que esto alguna vez llegue a ejecutarse por la simplicidad del try pero bueno ahi lo dejo
+    }
   };
 
   // 🚫 Inactivar producto
