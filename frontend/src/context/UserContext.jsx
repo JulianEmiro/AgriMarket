@@ -47,7 +47,7 @@ export const UserProvider = ({ children }) => {
   };
 
   // --- Nueva función para guardar (Crear o Editar) ---
-  const guardarUsuario = async (usuario) => {
+const guardarUsuario = async (usuario) => {
     try {
       const url = usuario.id 
         ? `https://agrimarket-nafp.onrender.com/api/usuarios/${usuario.id}` 
@@ -61,9 +61,13 @@ export const UserProvider = ({ children }) => {
         body: JSON.stringify(usuario),
       });
 
-      if (!response.ok) throw new Error("Error al guardar usuario");
+      const data = await response.json();
 
-      toast.success(usuario.id ? "Usuario actualizado" : "Usuario creado");
+      if (!response.ok) {
+        throw new Error(data.error || "Error al procesar la solicitud");
+      }
+
+      toast.success(usuario.id ? "Usuario actualizado correctamente" : "Usuario creado correctamente");
       return true;
     } catch (err) {
       toast.error(err.message);
