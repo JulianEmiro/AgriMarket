@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Modal from './components/Modal';
 import LogoCarousel from './components/LogoCarousel';
 import Contact from './components/Contacto';
+import HowItWorks from './components/HowItWorks';
 import Footer from './components/Footer';
 import './App.css';
 import { Toaster } from 'react-hot-toast';
@@ -122,6 +123,17 @@ function App() {
               )}
             </>
           )}
+        </div>
+        <Modal isOpen={carritoVisible}  onClose={() => setCarritoVisible(false)} title="🛒 Tu Carrito">
+          <Carrito Agregar={restarStocklocal} Eliminar={sumarStocklocal}/>
+        </Modal>
+        <Modal isOpen={comprarVisible} onClose={() => setComprarVisible(false)} title="✅ Finaliza tu compra">
+          <Comprar />
+        </Modal>
+        <LogoCarousel />
+        <Contact />
+        <HowItWorks />
+        <Footer />
       </div>
       <Modal isOpen={carritoVisible} onClose={() => setCarritoVisible(false)} title="🛒 Tu Carrito">
         <Carrito />
