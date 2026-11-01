@@ -29,6 +29,29 @@ export const UserProvider = ({ children }) => {
     }
   };
 
+const obtenerUsuariosPorRol = async (rolId) => {
+    try {
+      const response = await fetch(`https://agrimarket-yfbo.onrender.com/api/usuarios`);
+      
+      if (!response.ok) throw new Error("Error al obtener todos los usuarios");
+      
+      const data = await response.json();
+      
+      // Filtramos la lista completa para que solo devuelva los del rol solicitado 
+      // Aseguramos que data sea un array antes de filtrar
+      const usuariosFiltrados = Array.isArray(data) 
+        ? data.filter(usuario => usuario.rol_id === rolId)
+        : data.usuarios?.filter(usuario => usuario.rol_id === rolId) || [];
+
+      return usuariosFiltrados;
+    } catch (err) {
+      console.error("Error al obtener usuarios por rol:", err);
+      toast.error("No se pudieron cargar los vendedores");
+      return [];
+    }
+  };
+
+
   const eliminarUsuario = async (id) => {
     try {
       const response = await fetch(`https://agrimarket-nafp.onrender.com/api/usuarios/${id}`, {
@@ -83,6 +106,7 @@ const guardarUsuario = async (usuario) => {
       obtenerUsuariosPaginados, 
       eliminarUsuario, 
       guardarUsuario, // Agregada
+      obtenerUsuariosPorRol, // Agregada
       loadingUsers 
     }}>
       {children}
