@@ -35,6 +35,20 @@ function App() {
   const [loadingLocal, setLoadingLocal] = useState(true);
   const PAGE_SIZE = 12;
 
+  // Filtros (se aplican sobre los productos de la página cargada)
+  const [busqueda, setBusqueda] = useState("");
+  const [precioMax, setPrecioMax] = useState(null); // null = sin límite
+  const [orden, setOrden] = useState("recientes");
+  const [soloConStock, setSoloConStock] = useState(false);
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false); // solo móvil
+
+  // esto pa oscilar entre las de front precargadas y las nuevas de back
+  const obtenerUrlImagen = (ruta) => {
+    if (!ruta) return "/images/placeholder.jpg";
+    if (ruta.startsWith('/uploads/')) return `https://agrimarket-yfbo.onrender.com${ruta}`;
+    return ruta;
+  };
+
   useEffect(() => {
     const cargarDatos = async () => {
       setLoadingLocal(true);
@@ -46,7 +60,12 @@ function App() {
         categoria: filtro
       });
 
-      setProductosPaginados(res.productos || []);
+      const productosListos = (res.productos || []).map(p => ({
+        ...p,
+        imagen: obtenerUrlImagen(p.imagen)
+      }));
+      setProductosPaginados(productosListos);
+
       setTotalProductos(res.total || 0);
       setLoadingLocal(false);
     };
