@@ -1,5 +1,9 @@
 const express = require('express');
 
+// Mantener sincronizado con frontend/src/utils/unidades.js
+const UNIDADES_VALIDAS = ['kg', 'lb', 'unidad', 'docena', 'litro', 'frasco', 'paquete', 'atado', 'canastilla', 'bulto'];
+const normalizarUnidad = (u) => (UNIDADES_VALIDAS.includes(String(u || '').trim()) ? String(u).trim() : 'kg');
+
 module.exports = (db) => {
   const router = express.Router();
 
@@ -16,7 +20,8 @@ module.exports = (db) => {
         stock,
         etiqueta,
         categoria,
-        municipio_code
+        municipio_code,
+        unidad
       FROM productos`,
       (err, rows) => {
         if (err) {
@@ -73,6 +78,9 @@ module.exports = (db) => {
         p.stock,
         p.etiqueta,
         p.categoria,
+        p.unidad,
+        p.usuario_id,
+        p.estado_id,
         e.nombre AS estado,
         u.nombres AS vendedor_nombres,
         u.apellidos AS vendedor_apellidos,
@@ -247,6 +255,96 @@ module.exports = (db) => {
         );
       }
     );
+  });
+
+
+  // ==========================================
+  // ENDPOINTS ADMIN (CRUD CON IMÁGENES)
+  // ==========================================
+
+  // CREAR PRODUCTO
+  router.post('/', upload.single('imagen'), (req, res) => {
+    const { nombre, usuario_id, estado_id, precio, stock, etiqueta, categoria, municipio_code, unidad } = req.body;
+    
+    // Si multer subió un archivo, guardamos la ruta. Si no, vacío.
+    const imagenUrl = req.file ? `/uploads/${req.file.filename}` : '';
+
+    // Convertimos los valores de texto a números reales, porque form data al parecer pasa todos a string
+    const precioNum = parseFloat(precio);
+    const estadoIdNum = parseInt(estado_id, 10);
+    const usuarioIdNum = parseInt(usuario_id, 10);
+    // El código de municipio es texto ("05313"): parseInt le quitaba el 0 inicial
+    const municipioCode = String(municipio_code || '').trim();
+    const unidadFinal = normalizarUnidad(unidad);
+
+    // Si el stock viene vacío o indefinido, usamos 10 por defecto
+    const stockNum = stock ? parseInt(stock, 10) : 10;
+
+    //  Validamos asegurándonos de que los números sean válidos 
+    if (!nombre || isNaN(usuarioIdNum) || isNaN(estadoIdNum) || isNaN(precioNum) || !etiqueta || !categoria) {
+      return res.status(400).json({ error: 'Faltan campos obligatorios o tienen formato inválido' });
+    }
+
+    const sql = `
+      INSERT INTO productos (nombre, usuario_id, estado_id, precio, imagen, stock, etiqueta, categoria, municipio_code, unidad)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+    
+    // Pasamos las variables numéricas ya parseadas a los parámetros de SQLite
+    const params = [
+      nombre, usuarioIdNum, estadoIdNum, precioNum, imagenUrl, 
+      stockNum, etiqueta, categoria, municipioCode, unidadFinal
+    ];
+
+    db.run(sql, params, function (err) {
+      if (err) return res.status(500).json({ error: 'Error al crear producto' });
+      res.status(201).json({ success: true, id: this.lastID, imagen: imagenUrl });
+    });
+  });
+
+  // EDITAR PRODUCTO
+  router.put('/:id', upload.single('imagen'), (req, res) => {
+    const { id } = req.params;
+    const { nombre, usuario_id, estado_id, precio, stock, etiqueta, categoria, imagenExistente, municipio_code, unidad } = req.body;
+
+    // Convertimos los valores
+    const precioNum = parseFloat(precio);
+    const estadoIdNum = parseInt(estado_id, 10);
+    const usuarioIdNum = parseInt(usuario_id, 10);
+    const stockNum = stock ? parseInt(stock, 10) : 10;
+    const municipioCode = String(municipio_code || '').trim();
+    const unidadFinal = normalizarUnidad(unidad);
+
+    if (!nombre || isNaN(usuarioIdNum) || isNaN(estadoIdNum) || isNaN(precioNum) || !etiqueta || !categoria) {
+      return res.status(400).json({ error: 'Faltan campos obligatorios para actualizar' });
+    }
+
+    const imagenFinal = req.file ? `/uploads/${req.file.filename}` : (imagenExistente || '');
+
+    const sql = `
+      UPDATE productos 
+      SET nombre = ?, usuario_id = ?, estado_id = ?, precio = ?, imagen = ?, stock = ?, etiqueta = ?, categoria = ?, municipio_code = ?, unidad = ?
+      WHERE id = ?
+    `;
+
+    // Pasamos las variables numéricas 
+    const params = [
+      nombre, usuarioIdNum, estadoIdNum, precioNum, imagenFinal, 
+      stockNum, etiqueta, categoria, municipioCode, unidadFinal, parseInt(id, 10)
+    ];
+
+    db.run(sql, params, function (err) {
+      if (err) return res.status(500).json({ error: 'Error al actualizar producto' });
+      res.json({ success: true, imagen: imagenFinal });
+    });
+  });
+
+  // ELIMINAR PRODUCTO
+  router.delete('/:id', (req, res) => {
+    db.run('DELETE FROM productos WHERE id = ?', [req.params.id], function (err) {
+      if (err) return res.status(500).json({ error: 'Error al eliminar producto' });
+      res.json({ success: true });
+    });
   });
 
   return router;
