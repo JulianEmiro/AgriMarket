@@ -5,10 +5,9 @@ import AdminLayout from "../components/AdminLayout";
 import { UserContext } from "../context/UserContext";
 import UserForm from "../components/UserForm";
 import SortableHeader from "../components/SortableHeader";
+import AccionesFila from "../components/AccionesFila";
 
 import {
-  PencilIcon,
-  TrashIcon,
   PlusIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
@@ -158,23 +157,11 @@ const AdminUsers = () => {
         header: "Acciones",
 
         cell: ({ row }) => (
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setUsuarioEditando(row.original)}
-              className="text-blue-600 hover:text-blue-800 transition-colors"
-              title="Editar"
-            >
-              <PencilIcon className="h-5 w-5" />
-            </button>
-
-            <button
-              onClick={() => handleEliminar(row.original.id)}
-              className="text-red-600 hover:text-red-800 transition-colors"
-              title="Eliminar"
-            >
-              <TrashIcon className="h-5 w-5" />
-            </button>
-          </div>
+          <AccionesFila
+            nombre={`${row.original.nombres} ${row.original.apellidos}`}
+            onEditar={() => handleEditar(row.original)}
+            onEliminar={() => handleEliminar(row.original.id)}
+          />
         ),
       },
     ],
@@ -322,9 +309,8 @@ const AdminUsers = () => {
               </button>
 
               <button
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-                className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold hover:bg-slate-50 disabled:opacity-50 transition-all"
+                onClick={handleCrearNuevo}
+                className="flex items-center gap-2 px-5 py-3 bg-[#14432F] hover:bg-[#0E3323] text-white rounded-2xl text-sm font-bold transition-all shadow-lg shadow-green-900/20"
               >
                 Siguiente
               </button>
