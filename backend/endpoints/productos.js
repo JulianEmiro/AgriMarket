@@ -7,22 +7,42 @@ const normalizarUnidad = (u) => (UNIDADES_VALIDAS.includes(String(u || '').trim(
 module.exports = (db) => {
   const router = express.Router();
 
+  // Verifica que categoria_id y etiqueta_id existan. Devuelve el mensaje de error o null.
+  const validarRelaciones = (categoriaId, etiquetaId, callback) => {
+    db.get(
+      `SELECT
+        (SELECT id FROM categorias WHERE id = ?) AS categoria,
+        (SELECT id FROM etiquetas WHERE id = ?) AS etiqueta`,
+      [categoriaId, etiquetaId],
+      (err, row) => {
+        if (err) return callback('Error al validar categoría y etiqueta');
+        if (!row.categoria) return callback('La categoría no existe. Regístrala primero en Categorías.');
+        if (!row.etiqueta) return callback('La etiqueta no existe. Regístrala primero en Etiquetas.');
+        callback(null);
+      }
+    );
+  };
+
   // Obtener todos los productos
   router.get('/', (req, res) => {
     db.all(
-      `SELECT 
-        id,
-        nombre,
-        usuario_id,
-        estado_id,
-        precio,
-        imagen,
-        stock,
-        etiqueta,
-        categoria,
-        municipio_code,
-        unidad
-      FROM productos`,
+      `SELECT
+        p.id,
+        p.nombre,
+        p.usuario_id,
+        p.estado_id,
+        p.precio,
+        p.imagen,
+        p.stock,
+        p.etiqueta_id,
+        t.nombre AS etiqueta,
+        p.categoria_id,
+        c.nombre AS categoria,
+        p.municipio_code,
+        p.unidad
+      FROM productos p
+      JOIN categorias c ON p.categoria_id = c.id
+      JOIN etiquetas t ON p.etiqueta_id = t.id`,
       (err, rows) => {
         if (err) {
           console.error('Error al obtener productos:', err);
@@ -44,6 +64,7 @@ module.exports = (db) => {
       pageSize = 10,
       search = '',
       categoria = '',
+      categoria_id = '',
       usuario_id = '',
       estado_id = '',
       stock = '',
@@ -59,7 +80,7 @@ module.exports = (db) => {
       nombre: 'p.nombre',
       precio: 'p.precio',
       stock: 'p.stock',
-      categoria: 'p.categoria',
+      categoria: 'c.nombre',
       estado_id: 'p.estado_id'
     };
     const columnaOrden = columnasOrden[sort_by] || 'p.nombre';
@@ -76,8 +97,10 @@ module.exports = (db) => {
         p.precio,
         p.imagen,
         p.stock,
-        p.etiqueta,
-        p.categoria,
+        p.etiqueta_id,
+        t.nombre AS etiqueta,
+        p.categoria_id,
+        c.nombre AS categoria,
         p.unidad,
         p.usuario_id,
         p.estado_id,
@@ -90,6 +113,8 @@ module.exports = (db) => {
       JOIN estado e ON p.estado_id = e.id
       JOIN usuarios u ON p.usuario_id = u.id
       JOIN municipios m ON p.municipio_code = m.code
+      JOIN categorias c ON p.categoria_id = c.id
+      JOIN etiquetas t ON p.etiqueta_id = t.id
       WHERE (p.estado_id = 1 OR p.estado_id = 2)
     `;
 
@@ -100,8 +125,12 @@ module.exports = (db) => {
       params.push(`%${search}%`);
     }
 
-    if (categoria) {
-      sql += ' AND p.categoria = ?';
+    // Filtro por categoría: por id o por nombre
+    if (categoria_id) {
+      sql += ' AND p.categoria_id = ?';
+      params.push(parseInt(categoria_id, 10));
+    } else if (categoria) {
+      sql += ' AND c.nombre = ? COLLATE NOCASE';
       params.push(categoria);
     }
 
@@ -264,7 +293,7 @@ module.exports = (db) => {
 
   // CREAR PRODUCTO
   router.post('/', upload.single('imagen'), (req, res) => {
-    const { nombre, usuario_id, estado_id, precio, stock, etiqueta, categoria, municipio_code, unidad } = req.body;
+    const { nombre, usuario_id, estado_id, precio, stock, etiqueta_id, categoria_id, municipio_code, unidad } = req.body;
     
     // Si multer subió un archivo, guardamos la ruta. Si no, vacío.
     const imagenUrl = req.file ? `/uploads/${req.file.filename}` : '';
@@ -273,6 +302,8 @@ module.exports = (db) => {
     const precioNum = parseFloat(precio);
     const estadoIdNum = parseInt(estado_id, 10);
     const usuarioIdNum = parseInt(usuario_id, 10);
+    const categoriaIdNum = parseInt(categoria_id, 10);
+    const etiquetaIdNum = parseInt(etiqueta_id, 10);
     // El código de municipio es texto ("05313"): parseInt le quitaba el 0 inicial
     const municipioCode = String(municipio_code || '').trim();
     const unidadFinal = normalizarUnidad(unidad);
@@ -281,61 +312,71 @@ module.exports = (db) => {
     const stockNum = stock ? parseInt(stock, 10) : 10;
 
     //  Validamos asegurándonos de que los números sean válidos 
-    if (!nombre || isNaN(usuarioIdNum) || isNaN(estadoIdNum) || isNaN(precioNum) || !etiqueta || !categoria) {
+    if (!nombre || isNaN(usuarioIdNum) || isNaN(estadoIdNum) || isNaN(precioNum) || isNaN(etiquetaIdNum) || isNaN(categoriaIdNum)) {
       return res.status(400).json({ error: 'Faltan campos obligatorios o tienen formato inválido' });
     }
 
-    const sql = `
-      INSERT INTO productos (nombre, usuario_id, estado_id, precio, imagen, stock, etiqueta, categoria, municipio_code, unidad)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-    
-    // Pasamos las variables numéricas ya parseadas a los parámetros de SQLite
-    const params = [
-      nombre, usuarioIdNum, estadoIdNum, precioNum, imagenUrl, 
-      stockNum, etiqueta, categoria, municipioCode, unidadFinal
-    ];
+    validarRelaciones(categoriaIdNum, etiquetaIdNum, (error) => {
+      if (error) return res.status(400).json({ error });
 
-    db.run(sql, params, function (err) {
-      if (err) return res.status(500).json({ error: 'Error al crear producto' });
-      res.status(201).json({ success: true, id: this.lastID, imagen: imagenUrl });
+      const sql = `
+        INSERT INTO productos (nombre, usuario_id, estado_id, precio, imagen, stock, etiqueta_id, categoria_id, municipio_code, unidad)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `;
+
+      // Pasamos las variables numéricas ya parseadas a los parámetros de SQLite
+      const params = [
+        nombre, usuarioIdNum, estadoIdNum, precioNum, imagenUrl,
+        stockNum, etiquetaIdNum, categoriaIdNum, municipioCode, unidadFinal
+      ];
+
+      db.run(sql, params, function (err) {
+        if (err) return res.status(500).json({ error: 'Error al crear producto' });
+        res.status(201).json({ success: true, id: this.lastID, imagen: imagenUrl });
+      });
     });
   });
 
   // EDITAR PRODUCTO
   router.put('/:id', upload.single('imagen'), (req, res) => {
     const { id } = req.params;
-    const { nombre, usuario_id, estado_id, precio, stock, etiqueta, categoria, imagenExistente, municipio_code, unidad } = req.body;
+    const { nombre, usuario_id, estado_id, precio, stock, etiqueta_id, categoria_id, imagenExistente, municipio_code, unidad } = req.body;
 
     // Convertimos los valores
     const precioNum = parseFloat(precio);
     const estadoIdNum = parseInt(estado_id, 10);
     const usuarioIdNum = parseInt(usuario_id, 10);
+    const categoriaIdNum = parseInt(categoria_id, 10);
+    const etiquetaIdNum = parseInt(etiqueta_id, 10);
     const stockNum = stock ? parseInt(stock, 10) : 10;
     const municipioCode = String(municipio_code || '').trim();
     const unidadFinal = normalizarUnidad(unidad);
 
-    if (!nombre || isNaN(usuarioIdNum) || isNaN(estadoIdNum) || isNaN(precioNum) || !etiqueta || !categoria) {
+    if (!nombre || isNaN(usuarioIdNum) || isNaN(estadoIdNum) || isNaN(precioNum) || isNaN(etiquetaIdNum) || isNaN(categoriaIdNum)) {
       return res.status(400).json({ error: 'Faltan campos obligatorios para actualizar' });
     }
 
     const imagenFinal = req.file ? `/uploads/${req.file.filename}` : (imagenExistente || '');
 
-    const sql = `
-      UPDATE productos 
-      SET nombre = ?, usuario_id = ?, estado_id = ?, precio = ?, imagen = ?, stock = ?, etiqueta = ?, categoria = ?, municipio_code = ?, unidad = ?
-      WHERE id = ?
-    `;
+    validarRelaciones(categoriaIdNum, etiquetaIdNum, (error) => {
+      if (error) return res.status(400).json({ error });
 
-    // Pasamos las variables numéricas 
-    const params = [
-      nombre, usuarioIdNum, estadoIdNum, precioNum, imagenFinal, 
-      stockNum, etiqueta, categoria, municipioCode, unidadFinal, parseInt(id, 10)
-    ];
+      const sql = `
+        UPDATE productos
+        SET nombre = ?, usuario_id = ?, estado_id = ?, precio = ?, imagen = ?, stock = ?, etiqueta_id = ?, categoria_id = ?, municipio_code = ?, unidad = ?
+        WHERE id = ?
+      `;
 
-    db.run(sql, params, function (err) {
-      if (err) return res.status(500).json({ error: 'Error al actualizar producto' });
-      res.json({ success: true, imagen: imagenFinal });
+      // Pasamos las variables numéricas
+      const params = [
+        nombre, usuarioIdNum, estadoIdNum, precioNum, imagenFinal,
+        stockNum, etiquetaIdNum, categoriaIdNum, municipioCode, unidadFinal, parseInt(id, 10)
+      ];
+
+      db.run(sql, params, function (err) {
+        if (err) return res.status(500).json({ error: 'Error al actualizar producto' });
+        res.json({ success: true, imagen: imagenFinal });
+      });
     });
   });
 

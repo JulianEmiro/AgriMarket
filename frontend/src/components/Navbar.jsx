@@ -347,6 +347,22 @@ function Navbar() {
                           </Link>
 
                           <Link
+                            to="/admin-categorias"
+                            className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                          >
+                            <WrenchScrewdriverIcon className="h-4 w-4 mr-3 text-gray-400" />
+                            Administrar Categorías
+                          </Link>
+
+                          <Link
+                            to="/admin-etiquetas"
+                            className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                          >
+                            <WrenchScrewdriverIcon className="h-4 w-4 mr-3 text-gray-400" />
+                            Administrar Etiquetas
+                          </Link>
+
+                          <Link
                             to="/admin-users"
                             className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                           >

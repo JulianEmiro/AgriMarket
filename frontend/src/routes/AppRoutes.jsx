@@ -4,6 +4,8 @@ import DetalleProducto from "../components/DetalleProducto";
 import Dashboard from "../pages/Dashboard";
 import Admin from "../pages/Admin";
 import AdminUsers from "../pages/AdminUsers";
+import AdminCategorias from "../pages/AdminCategorias";
+import AdminEtiquetas from "../pages/AdminEtiquetas";
 import Login from "../pages/Login";
 import Registrarse from "../pages/Registrarse";
 import ContactoPage from "../pages/Contact";
@@ -37,6 +39,22 @@ const AppRoutes = () => {
         element={
           <PrivateRoute>
             <Admin />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/admin-categorias"
+        element={
+          <PrivateRoute>
+            <AdminCategorias />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/admin-etiquetas"
+        element={
+          <PrivateRoute>
+            <AdminEtiquetas />
           </PrivateRoute>
         }
       />

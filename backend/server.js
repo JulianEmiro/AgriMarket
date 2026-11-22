@@ -21,6 +21,9 @@ const crearRoles = require('./db/crearRoles');
 const crearContacto = require('./db/crearContacto');
 const crearDepartamentos = require('./db/crearDepartamentos');
 const crearMunicipios = require('./db/crearMunicipios');
+const crearEstadoVenta = require('./db/crearEstadoVenta');
+const crearCategorias = require('./db/crearCategorias');
+const crearEtiquetas = require('./db/crearEtiquetas');
 
 // Migración: Inicialización de la base de datos
 db.serialize(() => {
@@ -29,9 +32,19 @@ db.serialize(() => {
     crearEstado(db, () => {
       crearGeneros(db, () => {
         crearRoles(db, () => {
-          crearUsuarios(db, () => {
-            crearProductos(db, () => {
-              crearVentas(db);
+          crearDepartamentos(db, () => {
+            crearMunicipios(db, () => {
+              crearUsuarios(db, () => {
+                crearCategorias(db, () => {
+                  crearEtiquetas(db, () => {
+                    crearProductos(db, () => {
+                      crearEstadoVenta(db, () => {
+                        crearVentas(db);
+                      });
+                    });
+                  });
+                });
+              });
             });
           });
         });
@@ -75,6 +88,20 @@ app.use((req, res, next) => {
   // Importar router de productos
   const productosRouter = require('./endpoints/productos.js')(db);
   app.use('/api/productos', productosRouter);
+
+// =====================================================
+// ENDPOINTS DE CATEGORÍAS
+// =====================================================
+
+  const categoriasRouter = require('./endpoints/categorias.js')(db);
+  app.use('/api/categorias', categoriasRouter);
+
+// =====================================================
+// ENDPOINTS DE ETIQUETAS
+// =====================================================
+
+  const etiquetasRouter = require('./endpoints/etiquetas.js')(db);
+  app.use('/api/etiquetas', etiquetasRouter);
 
 // =====================================================
 // ENDPOINTS DE CONTACTO

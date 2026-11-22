@@ -170,6 +170,21 @@ module.exports = (db) => {
       });
     }
 
+    // Solo se permite facturar a municipios de Cundinamarca (código 25)
+    const municipioValido = await new Promise((resolve) => {
+      db.get(
+        'SELECT code FROM municipios WHERE code = ? AND departamento_code = ?',
+        [String(customer.municipality_code || ''), '25'],
+        (err, row) => resolve(!err && !!row)
+      );
+    });
+
+    if (!municipioValido) {
+      return res.status(400).json({
+        error: 'El municipio debe pertenecer al departamento de Cundinamarca'
+      });
+    }
+
 
     // =====================================================
     // DATOS DEL CARRITO

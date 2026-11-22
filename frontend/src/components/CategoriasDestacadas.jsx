@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
+import { ProductContext } from "../context/ProductContext";
 import { Squares2X2Icon, ChevronDownIcon, ChevronUpIcon } from "@heroicons/react/24/outline";
 
 // Cuántas categorías se muestran antes de "Ver todas"
@@ -18,25 +19,44 @@ const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
  */
 const CategoriasDestacadas = ({ productos, seleccionada, onSeleccionar }) => {
   const [expandido, setExpandido] = useState(false);
+  const { listaCategorias = [] } = useContext(ProductContext) || {};
 
   const { categorias, total } = useMemo(() => {
     const activos = productos.filter((p) => Number(p.estado_id) === 1);
     const mapa = {};
     activos.forEach((p) => {
       const nombre = p.categoria || "general";
-      if (!mapa[nombre]) mapa[nombre] = { nombre, cantidad: 0, imagen: null, stockImagen: -1 };
+      if (!mapa[nombre]) mapa[nombre] = { nombre, cantidad: 0, imagen: null };
       mapa[nombre].cantidad += 1;
-      // Foto de la categoría: el producto con imagen y más stock (suele ser el más representativo)
-      if (p.imagen && p.stock > mapa[nombre].stockImagen) {
-        mapa[nombre].imagen = obtenerUrlImagen(p.imagen);
-        mapa[nombre].stockImagen = p.stock;
-      }
+    });
+
+    // Foto de la categoría:
+    // 1. La imagen registrada en la sección Categorías.
+    // 2. Si no tiene, una imagen al azar de cualquier producto de la categoría (aunque esté inactivo o agotado).
+    // 3. Si tampoco hay, se muestra la inicial.
+    const imagenRegistrada = {};
+    listaCategorias.forEach((c) => {
+      if (c.imagen) imagenRegistrada[c.nombre.toLowerCase()] = c.imagen;
+    });
+
+    const imagenesPorCategoria = {};
+    productos.forEach((p) => {
+      const nombre = p.categoria || "general";
+      if (!mapa[nombre] || !p.imagen) return;
+      (imagenesPorCategoria[nombre] ||= []).push(p.imagen);
+    });
+
+    Object.keys(mapa).forEach((nombre) => {
+      const registrada = imagenRegistrada[nombre.toLowerCase()];
+      const imagenes = imagenesPorCategoria[nombre] || [];
+      const azar = imagenes.length ? imagenes[Math.floor(Math.random() * imagenes.length)] : null;
+      mapa[nombre].imagen = obtenerUrlImagen(registrada || azar);
     });
     const lista = Object.values(mapa).sort(
       (a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre)
     );
     return { categorias: lista, total: activos.length };
-  }, [productos]);
+  }, [productos, listaCategorias]);
 
   const hayMas = categorias.length > PRINCIPALES;
 

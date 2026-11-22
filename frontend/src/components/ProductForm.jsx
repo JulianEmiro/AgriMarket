@@ -1,12 +1,15 @@
 import { useState, useEffect, useContext, useMemo } from "react";
 import { ArrowLeftIcon, CubeIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
 import { UserContext } from "../context/UserContext";
+import { ProductContext } from "../context/ProductContext";
 import { useAuth } from "../context/AuthContext";
 import { UNIDADES, UNIDAD_POR_DEFECTO } from "../utils/unidades";
+import { obtenerDescuento, esOferta } from "../utils/ofertas";
 
 const ProductForm = ({ producto, onSave, onCancel }) => {
     const isEditing = Boolean(producto?.id);
     const { obtenerUsuariosPorRol } = useContext(UserContext);
+    const { listaCategorias, listaEtiquetas } = useContext(ProductContext);
     const [vendedores, setVendedores] = useState([]);
     const [departamentos, setDepartamentos] = useState([]);
     const [municipios, setMunicipios] = useState([]);
@@ -23,8 +26,8 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
         nombre: "",
         precio: "",
         stock: 10,
-        etiqueta: "",
-        categoria: "",
+        etiqueta_id: "",
+        categoria_id: "",
         imagen: "",
         estado_id: 1,
         usuario_id: esVendedor ? usuario.id : "",
@@ -63,8 +66,8 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
                 nombre: producto.nombre || "",
                 precio: producto.precio || "",
                 stock: producto.stock !== undefined ? producto.stock : 10,
-                etiqueta: producto.etiqueta || "",
-                categoria: producto.categoria || "",
+                etiqueta_id: producto.etiqueta_id != null ? String(producto.etiqueta_id) : "",
+                categoria_id: producto.categoria_id != null ? String(producto.categoria_id) : "",
                 imagen: producto.imagen || "",
                 estado_id: producto.estado_id || 1,
                 usuario_id: producto.usuario_id || "",
@@ -136,15 +139,25 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
 
                     <div>
                         <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Categoría</label>
-                        <input
-                            type="text"
-                            name="categoria"
+                        <select
+                            name="categoria_id"
                             required
-                            value={formData.categoria}
+                            value={formData.categoria_id}
                             onChange={handleChange}
-                            placeholder="Ej: Frutas, Hortalizas..."
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
-                        />
+                        >
+                            <option value="">-- Selecciona una categoría --</option>
+                            {listaCategorias.map((cat) => (
+                                <option key={cat.id} value={String(cat.id)}>
+                                    {cat.nombre}
+                                </option>
+                            ))}
+                        </select>
+                        {listaCategorias.length === 0 && (
+                            <p className="mt-2 text-xs text-slate-500">
+                                No hay categorías registradas. Créalas en la sección Categorías.
+                            </p>
+                        )}
                     </div>
 
                     {/* Vendedor / Usuario */}
@@ -221,15 +234,28 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
 
                     <div>
                         <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Etiqueta</label>
-                        <input
-                            type="text"
-                            name="etiqueta"
+                        <select
+                            name="etiqueta_id"
                             required
-                            value={formData.etiqueta}
+                            value={formData.etiqueta_id}
                             onChange={handleChange}
-                            placeholder="Ej: Fresco, Nuevo, Oferta o -20% (descuento)"
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
-                        />
+                        >
+                            <option value="">-- Selecciona una etiqueta --</option>
+                            {listaEtiquetas.map((et) => (
+                                <option key={et.id} value={String(et.id)}>
+                                    {et.nombre}
+                                    {obtenerDescuento(et.nombre) !== null
+                                        ? " (descuento)"
+                                        : esOferta({ etiqueta: et.nombre })
+                                        ? " (oferta)"
+                                        : ""}
+                                </option>
+                            ))}
+                        </select>
+                        <p className="mt-2 text-xs text-slate-500">
+                            Con descuento (ej. -20%), el precio que escribas es el precio final.
+                        </p>
                     </div>
 
                     {/* Departamento */}

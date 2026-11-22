@@ -2,14 +2,16 @@ import { useState, useContext, useEffect, useMemo } from "react";
 import { CarritoContext } from "../context/CarritoContext";
 import { toast } from "react-hot-toast";
 
+// Solo se permite facturar a municipios de Cundinamarca
+const DEPARTAMENTO_PERMITIDO = "25";
+
 const FormComprar = () => {
 
   const { carrito, setCarrito, setComprarVisible } = useContext(CarritoContext);
   const [submitting, setSubmitting] = useState(false);
   const [departamentos, setDepartamentos] = useState([]);
   const [municipios, setMunicipios] = useState([]);
-  const [departamentoSeleccionado, setDepartamentoSeleccionado] = useState('');
-
+  
 
   const totalCarrito = carrito.reduce(
     (acc, prod) => acc + Number(prod.precio) * Number(prod.cantidad),
@@ -42,30 +44,27 @@ const FormComprar = () => {
       fetch('https://agrimarket-yfbo.onrender.com/api/municipios').then((res) => res.json())
     ])
       .then(([deps, munis]) => {
-        setDepartamentos(deps);
-        setMunicipios(munis);
+        setDepartamentos(deps.filter((d) => d.code === DEPARTAMENTO_PERMITIDO));
+        setMunicipios(munis.filter((m) => m.departamento_code === DEPARTAMENTO_PERMITIDO));
       })
       .catch((err) => console.error('Error cargando ubicación:', err));
   }, []);
 
-  const municipiosFiltrados = useMemo(() => {
-    if (!departamentoSeleccionado) return [];
-    return municipios.filter(
-      (m) => m.departamento_code === departamentoSeleccionado
-    );
-  }, [departamentoSeleccionado, municipios]);
+  const municipiosFiltrados = useMemo(
+    () =>
+      municipios
+        .filter((m) => m.departamento_code === DEPARTAMENTO_PERMITIDO)
+        .sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [municipios]
+  );
 
   const handleChangeUser = (e) => {
-    if (e.target.name != "departamento_code") {
-      setuser({
-        ...user,
-        [e.target.name]: e.target.value,
-      });
-    }
-    else if (e.target.name == "departamento_code") {
-      setDepartamentoSeleccionado(e.target.value);
-      setuser((prev) => ({ ...prev, municipality_code: "" }));
-    }
+    // El departamento es fijo (Cundinamarca), no se guarda en el usuario
+    if (e.target.name === "departamento_code") return;
+    setuser({
+      ...user,
+      [e.target.name]: e.target.value,
+    });
   };
   const handleChangePayment = (e) => {
     setPayment({
@@ -80,6 +79,16 @@ const FormComprar = () => {
 
     if (carrito.length === 0) {
       toast.error("El carrito está vacío.");
+      return;
+    }
+
+    const municipioValido = municipios.some(
+      (m) =>
+        m.code === user.municipality_code &&
+        m.departamento_code === DEPARTAMENTO_PERMITIDO
+    );
+    if (!municipioValido) {
+      toast.error("Selecciona un municipio válido de Cundinamarca.");
       return;
     }
 
@@ -445,12 +454,11 @@ const FormComprar = () => {
                 <select
                   id="departamento_code"
                   name="departamento_code"
-                  value={departamentoSeleccionado}
+                  value={DEPARTAMENTO_PERMITIDO}
                   onChange={handleChangeUser}
                   className={inputClass}
                   required={true}
                 >
-                  <option value="">-- Selecciona un departamento --</option>
                   {departamentos.map((departamento) => (
                     <option key={departamento.code} value={departamento.code}>
                       {departamento.nombre}
@@ -478,11 +486,10 @@ const FormComprar = () => {
                   value={user.municipality_code}
                   onChange={handleChangeUser}
                   className={inputClass}
-                  disabled={!departamentoSeleccionado}
                   required={true}
                 >
                   <option value="">-- Selecciona un municipio --</option>
-                  {municipiosFiltrados.toSorted((a, b) => a.nombre.localeCompare(b.nombre)).map((municipality) => (
+                  {municipiosFiltrados.map((municipality) => (
                     <option key={municipality.code} value={municipality.code}>
                       {municipality.nombre}
                     </option>

@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, useMemo } from "react";
+import { createContext, useState, useEffect, useMemo, useCallback } from "react";
 import { toast } from "react-hot-toast";
 
 export const CarritoContext = createContext();
@@ -26,31 +26,32 @@ export const CarritoProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState("todos");
 
-  // 🔄 Cargar productos completos
-  useEffect(() => {
-    const fetchProductos = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch("https://agrimarket-yfbo.onrender.com/api/productos");
-        if (!response.ok) throw new Error("Error al cargar productos");
-        const data = await response.json();
+  // 🔄 Cargar productos completos (se puede volver a llamar al crear/editar/eliminar productos)
+  const recargarProductos = useCallback(async ({ silencioso = false } = {}) => {
+    try {
+      if (!silencioso) setLoading(true);
+      const response = await fetch("https://agrimarket-yfbo.onrender.com/api/productos");
+      if (!response.ok) throw new Error("Error al cargar productos");
+      const data = await response.json();
 
-        const productosNormalizados = data.map((prod) => ({
-          ...prod,
-          categoria: prod.categoria || "general",
-        }));
+      const productosNormalizados = data.map((prod) => ({
+        ...prod,
+        categoria: prod.categoria || "general",
+      }));
 
-        setProductos(productosNormalizados);
-      } catch (err) {
-        setError(err.message);
-        toast.error("Error al cargar productos");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProductos();
+      setProductos(productosNormalizados);
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+      toast.error("Error al cargar productos");
+    } finally {
+      if (!silencioso) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    recargarProductos();
+  }, [recargarProductos]);
 
   // 💾 Guardar el carrito en el navegador cada vez que cambia (también cuando se vacía tras comprar)
   useEffect(() => {
@@ -150,8 +151,11 @@ export const CarritoProvider = ({ children }) => {
 
   // 🛒 Agregar producto al carrito (solo estado local)
   const agregarAlCarrito = (producto) => {
-    const productoEnTienda = productos.find((p) => p.id === producto.id);
-    if (!productoEnTienda || productoEnTienda.stock < 1) {
+    // Si el producto es nuevo y aún no está en la lista local, se usan los datos recibidos
+    const productoEnTienda = productos.find((p) => p.id === producto.id) || producto;
+    const inactivo =
+      productoEnTienda.estado_id != null && Number(productoEnTienda.estado_id) !== 1;
+    if (Number(productoEnTienda.stock) < 1 || inactivo) {
       toast.error("Producto agotado");
       return;
     }
@@ -258,6 +262,7 @@ export const CarritoProvider = ({ children }) => {
         estados,
         inactivarProducto,
         obtenerProductosPaginados,
+        recargarProductos,
         comprarVisible,
         setComprarVisible,
       }}
