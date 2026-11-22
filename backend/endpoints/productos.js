@@ -7,17 +7,23 @@ const normalizarUnidad = (u) => (UNIDADES_VALIDAS.includes(String(u || '').trim(
 module.exports = (db) => {
   const router = express.Router();
 
-  // Verifica que categoria_id y etiqueta_id existan. Devuelve el mensaje de error o null.
-  const validarRelaciones = (categoriaId, etiquetaId, callback) => {
+  // Solo se permiten productos de municipios de Cundinamarca
+  const DEPARTAMENTO_PERMITIDO = '25';
+
+  // Verifica que categoria_id, etiqueta_id y el municipio (de Cundinamarca) existan.
+  // Devuelve el mensaje de error o null.
+  const validarRelaciones = (categoriaId, etiquetaId, municipioCode, callback) => {
     db.get(
       `SELECT
         (SELECT id FROM categorias WHERE id = ?) AS categoria,
-        (SELECT id FROM etiquetas WHERE id = ?) AS etiqueta`,
-      [categoriaId, etiquetaId],
+        (SELECT id FROM etiquetas WHERE id = ?) AS etiqueta,
+        (SELECT code FROM municipios WHERE code = ? AND departamento_code = ?) AS municipio`,
+      [categoriaId, etiquetaId, municipioCode, DEPARTAMENTO_PERMITIDO],
       (err, row) => {
-        if (err) return callback('Error al validar categoría y etiqueta');
+        if (err) return callback('Error al validar categoría, etiqueta y municipio');
         if (!row.categoria) return callback('La categoría no existe. Regístrala primero en Categorías.');
         if (!row.etiqueta) return callback('La etiqueta no existe. Regístrala primero en Etiquetas.');
+        if (!row.municipio) return callback('El municipio debe pertenecer al departamento de Cundinamarca.');
         callback(null);
       }
     );
@@ -65,6 +71,7 @@ module.exports = (db) => {
       search = '',
       categoria = '',
       categoria_id = '',
+      etiqueta_id = '',
       usuario_id = '',
       estado_id = '',
       stock = '',
@@ -81,6 +88,7 @@ module.exports = (db) => {
       precio: 'p.precio',
       stock: 'p.stock',
       categoria: 'c.nombre',
+      etiqueta: 't.nombre',
       estado_id: 'p.estado_id'
     };
     const columnaOrden = columnasOrden[sort_by] || 'p.nombre';
@@ -132,6 +140,16 @@ module.exports = (db) => {
     } else if (categoria) {
       sql += ' AND c.nombre = ? COLLATE NOCASE';
       params.push(categoria);
+    }
+
+    if (etiqueta_id) {
+      sql += ' AND p.etiqueta_id = ?';
+      params.push(parseInt(etiqueta_id, 10));
+    }
+
+    if (usuario_id) {
+      sql += ' AND p.usuario_id = ?';
+      params.push(usuario_id);
     }
 
     if (estado_id) {
@@ -316,7 +334,7 @@ module.exports = (db) => {
       return res.status(400).json({ error: 'Faltan campos obligatorios o tienen formato inválido' });
     }
 
-    validarRelaciones(categoriaIdNum, etiquetaIdNum, (error) => {
+    validarRelaciones(categoriaIdNum, etiquetaIdNum, municipioCode, (error) => {
       if (error) return res.status(400).json({ error });
 
       const sql = `
@@ -358,7 +376,7 @@ module.exports = (db) => {
 
     const imagenFinal = req.file ? `/uploads/${req.file.filename}` : (imagenExistente || '');
 
-    validarRelaciones(categoriaIdNum, etiquetaIdNum, (error) => {
+    validarRelaciones(categoriaIdNum, etiquetaIdNum, municipioCode, (error) => {
       if (error) return res.status(400).json({ error });
 
       const sql = `

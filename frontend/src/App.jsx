@@ -14,9 +14,6 @@ import Comprar from './components/Comprar';
 import CategoriasDestacadas from './components/CategoriasDestacadas';
 import { ChevronLeftIcon, ChevronRightIcon, AdjustmentsHorizontalIcon, ShoppingCartIcon, CreditCardIcon } from "@heroicons/react/24/outline";
 
-// Datos fijos por ahora (aún no existen en la BD)
-const CULTIVOS = ["Orgánico", "Cosechado hoy", "Compra por bulto"];
-
 
 function App() {
   const {
@@ -40,6 +37,7 @@ function App() {
   // Filtros (se aplican sobre los productos de la página cargada)
   const [busqueda, setBusqueda] = useState("");
   const [municipiosSel, setMunicipiosSel] = useState([]);
+  const [etiquetasSel, setEtiquetasSel] = useState([]); // nombres de etiqueta
   const [precioMax, setPrecioMax] = useState(null); // null = sin límite
   const [orden, setOrden] = useState("recientes");
   const [soloConStock, setSoloConStock] = useState(false);
@@ -130,6 +128,28 @@ function App() {
     );
   };
 
+  // Etiquetas de los productos cargados, con su conteo
+  const etiquetasDisponibles = useMemo(() => {
+    const conteo = {};
+
+    productosPaginados.forEach((p) => {
+      if (p.etiqueta) conteo[p.etiqueta] = (conteo[p.etiqueta] || 0) + 1;
+    });
+
+    // Mantiene visibles las seleccionadas aunque no estén en esta página
+    etiquetasSel.forEach((e) => {
+      if (!(e in conteo)) conteo[e] = 0;
+    });
+
+    return Object.entries(conteo).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [productosPaginados, etiquetasSel]);
+
+  const toggleEtiqueta = (etiqueta) => {
+    setEtiquetasSel((prev) =>
+      prev.includes(etiqueta) ? prev.filter((e) => e !== etiqueta) : [...prev, etiqueta]
+    );
+  };
+
   // Desde el hero: un solo municipio a la vez ("" = todos)
   const handleMunicipioHero = (valor) => {
     setMunicipiosSel(valor ? [valor] : []);
@@ -152,6 +172,9 @@ function App() {
     if (municipiosSel.length > 0) {
       lista = lista.filter((p) => municipiosSel.includes(p.municipio_nombre));
     }
+    if (etiquetasSel.length > 0) {
+      lista = lista.filter((p) => etiquetasSel.includes(p.etiqueta));
+    }
     if (precioMax !== null) {
       lista = lista.filter((p) => Number(p.precio) <= precioMax);
     }
@@ -162,14 +185,15 @@ function App() {
     if (orden === "mayor") lista.sort((a, b) => Number(b.precio) - Number(a.precio));
 
     return lista;
-  }, [productosPaginados, busqueda, municipiosSel, precioMax, soloConStock, orden]);
+  }, [productosPaginados, busqueda, municipiosSel, etiquetasSel, precioMax, soloConStock, orden]);
 
   const hayFiltros =
-    busqueda || municipiosSel.length > 0 || precioMax !== null || soloConStock || orden !== "recientes";
+    busqueda || municipiosSel.length > 0 || etiquetasSel.length > 0 || precioMax !== null || soloConStock || orden !== "recientes";
 
   const limpiarFiltros = () => {
     setBusqueda("");
     setMunicipiosSel([]);
+    setEtiquetasSel([]);
     setPrecioMax(null);
     setSoloConStock(false);
     setOrden("recientes");
@@ -230,9 +254,9 @@ function App() {
           >
             <AdjustmentsHorizontalIcon className="h-5 w-5" />
             Filtros
-            {municipiosSel.length > 0 && (
+            {municipiosSel.length + etiquetasSel.length > 0 && (
               <span className="rounded-full bg-[#14432F] px-2 text-xs text-white">
-                {municipiosSel.length}
+                {municipiosSel.length + etiquetasSel.length}
               </span>
             )}
           </button>
@@ -289,15 +313,26 @@ function App() {
               )}
             </fieldset>
 
-            {/* Cultivo: datos fijos, aún sin efecto */}
+            {/* Etiqueta: valores reales de producto.etiqueta (tabla etiquetas) */}
             <fieldset className="flex flex-col gap-2 text-sm">
-              <legend className="mb-2 font-bold text-[#17261D]">Cultivo</legend>
-              {CULTIVOS.map((c) => (
-                <label key={c} className="flex items-center gap-2 text-[#17261D]">
-                  <input type="checkbox" className={checkboxClass} />
-                  {c}
-                </label>
-              ))}
+              <legend className="mb-2 font-bold text-[#17261D]">Etiqueta</legend>
+
+              {etiquetasDisponibles.length === 0 ? (
+                <p className="text-xs text-[#4F6355]">Sin etiquetas para mostrar.</p>
+              ) : (
+                etiquetasDisponibles.map(([etiqueta, cantidad]) => (
+                  <label key={etiqueta} className="flex items-center gap-2 text-[#17261D]">
+                    <input
+                      type="checkbox"
+                      checked={etiquetasSel.includes(etiqueta)}
+                      onChange={() => toggleEtiqueta(etiqueta)}
+                      className={checkboxClass}
+                    />
+                    <span className="flex-1">{etiqueta}</span>
+                    <span className="text-xs text-[#4F6355]">{cantidad}</span>
+                  </label>
+                ))
+              )}
             </fieldset>
 
             <label className="flex items-center gap-2 text-sm font-bold text-[#17261D]">

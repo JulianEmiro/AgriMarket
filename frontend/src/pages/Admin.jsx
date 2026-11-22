@@ -26,13 +26,18 @@ const AdminProductos = () => {
     obtenerProductosPaginados,
     loading,
     categorias,
-  } = useContext(CarritoContext);
+    listaEtiquetas,
+  } = useContext(ProductContext);
+
+  const { usuario } = useAuth();
+
+  const [vista, setVista] = useState("tabla");
 
   const [globalFilter, setGlobalFilter] = useState("");
 
   const [categoriaFilter, setCategoriaFilter] = useState("");
 
-  const filtrosIniciales = { estado_id: "", stock: "", precio_min: "", precio_max: "" };
+  const filtrosIniciales = { etiqueta_id: "", estado_id: "", stock: "", precio_min: "", precio_max: "" };
   const [filtros, setFiltros] = useState(filtrosIniciales);
 
   const cambiarFiltro = (campo, valor) => {
@@ -398,6 +403,24 @@ const AdminProductos = () => {
                     {categorias?.map((cat, i) => (
                       <option key={i} value={cat}>
                         {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1 w-full lg:w-40">
+                  <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                    Etiqueta
+                  </label>
+                  <select
+                    value={filtros.etiqueta_id}
+                    onChange={(e) => cambiarFiltro("etiqueta_id", e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
+                  >
+                    <option value="">Todas</option>
+                    {listaEtiquetas?.map((et) => (
+                      <option key={et.id} value={String(et.id)}>
+                        {et.nombre}
                       </option>
                     ))}
                   </select>

@@ -6,6 +6,9 @@ import { useAuth } from "../context/AuthContext";
 import { UNIDADES, UNIDAD_POR_DEFECTO } from "../utils/unidades";
 import { obtenerDescuento, esOferta } from "../utils/ofertas";
 
+// Solo se registran productos de municipios de Cundinamarca
+const DEPARTAMENTO_PERMITIDO = "25";
+
 const ProductForm = ({ producto, onSave, onCancel }) => {
     const isEditing = Boolean(producto?.id);
     const { obtenerUsuariosPorRol } = useContext(UserContext);
@@ -32,16 +35,21 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
         estado_id: 1,
         usuario_id: esVendedor ? usuario.id : "",
         municipio_code: "",
-        departamento_code: "",
         unidad: UNIDAD_POR_DEFECTO,
     });
 
-    const municipiosFiltrados = useMemo(() => {
-        if (!formData.departamento_code) return [];
-        return municipios.filter(
-            (m) => m.departamento_code === formData.departamento_code
-        );
-    }, [formData.departamento_code, municipios]);
+    const departamentosPermitidos = useMemo(
+        () => departamentos.filter((d) => d.code === DEPARTAMENTO_PERMITIDO),
+        [departamentos]
+    );
+
+    const municipiosFiltrados = useMemo(
+        () =>
+            municipios
+                .filter((m) => m.departamento_code === DEPARTAMENTO_PERMITIDO)
+                .toSorted((a, b) => a.nombre.localeCompare(b.nombre)),
+        [municipios]
+    );
 
     useEffect(() => {
         const cargarVendedores = async () => {
@@ -71,8 +79,11 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
                 imagen: producto.imagen || "",
                 estado_id: producto.estado_id || 1,
                 usuario_id: producto.usuario_id || "",
-                municipio_code: producto.municipio_code || "",
-                departamento_code: producto.municipio_departamento_code || "", 
+                // Si el producto estaba en otro departamento, obliga a elegir uno de Cundinamarca
+                municipio_code:
+                    producto.municipio_departamento_code === DEPARTAMENTO_PERMITIDO
+                        ? producto.municipio_code || ""
+                        : "",
                 unidad: producto.unidad || UNIDAD_POR_DEFECTO,
                 imagenExistente: producto.imagen || "", // Guardamos la url vieja por si no sube foto nueva
             });
@@ -91,6 +102,13 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        const municipioValido = municipios.some(
+            (m) => m.code === formData.municipio_code && m.departamento_code === DEPARTAMENTO_PERMITIDO
+        );
+        if (!municipioValido) {
+            alert("Selecciona un municipio válido de Cundinamarca.");
+            return;
+        }
         onSave({
             ...(isEditing && { id: producto.id }),
             ...formData,
@@ -270,13 +288,15 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
                         <select
                             id="departamento_code"
                             name="departamento_code"
-                            value={formData.departamento_code}
-                            onChange={handleChange}
+                            value={DEPARTAMENTO_PERMITIDO}
+                            onChange={() => {}}
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
                             required={true}
                         >
-                            <option value="">-- Selecciona un departamento --</option>
-                            {departamentos.map((departamento) => (
+                            {departamentosPermitidos.length === 0 && (
+                                <option value={DEPARTAMENTO_PERMITIDO}>Cundinamarca</option>
+                            )}
+                            {departamentosPermitidos.map((departamento) => (
                                 <option key={departamento.code} value={departamento.code}>
                                     {departamento.nombre}
                                 </option>
@@ -301,11 +321,10 @@ const ProductForm = ({ producto, onSave, onCancel }) => {
                             value={formData.municipio_code}
                             onChange={handleChange}
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
-                            disabled={!formData.departamento_code}
                             required={true}
                         >
                             <option value="">-- Selecciona un municipio --</option>
-                            {municipiosFiltrados.toSorted((a, b) => a.nombre.localeCompare(b.nombre)).map((municipality) => (
+                            {municipiosFiltrados.map((municipality) => (
                                 <option key={municipality.code} value={municipality.code}>
                                     {municipality.nombre}
                                 </option>
