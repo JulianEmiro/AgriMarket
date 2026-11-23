@@ -1,6 +1,27 @@
 const express = require('express');
 const router = express.Router();
 
+const TRANSICIONES_POR_ROL = {
+  3: { // productor
+    1: [2, 6], // Pendiente -> Confirmada | Rechazada
+    2: [3],    // Confirmada -> En preparación
+    3: [4],    // En preparación -> Enviada
+    4: [5],    // Enviada -> Entregada
+    5: [],     // Entregada (final)
+    6: [],     // Rechazada (final)
+    7: [],     // Cancelada (final)
+  },
+  2: { // cliente
+    1: [7],    // Pendiente -> Cancelada
+    2: [],
+    3: [],
+    4: [],
+    5: [],
+    6: [],
+    7: [],
+  },
+};
+
 module.exports = (db) => {
 
   router.get('/', (req, res) => {
@@ -123,66 +144,123 @@ module.exports = (db) => {
   router.put('/detalle/:detalle_id/estado', (req, res) => {
 
     const { detalle_id } = req.params;
-    const { estado_venta_id } = req.body;
+    const nuevoEstadoId = Number(req.body.estado_venta_id);
+    const rol = Number(req.user?.rol_id || req.body.rol);
 
-    if (!estado_venta_id) {
+    if (!Number.isInteger(nuevoEstadoId)) {
       return res.status(400).json({
-        error: 'Se requiere estado_venta_id'
+        error: 'Se requiere un estado_venta_id válido'
       });
     }
 
-    db.get('SELECT venta_id FROM detalle_ventas WHERE id = ?', [detalle_id], (err, row) => {
+    if (!TRANSICIONES_POR_ROL[rol]) {
+      return res.status(400).json({
+        error: 'Se requiere un rol válido (productor o cliente)'
+      });
+    }
+
+    // verificar en la tabla estado_venta que el estado destino exista
+    db.get('SELECT id, estado FROM estado_venta WHERE id = ?', [nuevoEstadoId], (err, estadoDestino) => {
 
       if (err) {
         return res.status(500).json({
-          error: 'Error al consultar el detalle'
+          error: 'Error al consultar el estado de venta'
         });
       }
 
-      if (!row) {
-        return res.status(404).json({
-          error: 'Detalle de venta no encontrado'
+      if (!estadoDestino) {
+        return res.status(400).json({
+          error: 'El estado de venta indicado no existe'
         });
       }
 
-      const ventaId = row.venta_id;
+      // consultar el detalle junto con el nombre de su estado actual desde estado_venta
+      const sqlDetalleActual = `
+        SELECT
+          dv.venta_id,
+          COALESCE(dv.estado_id, 1) AS estado_id,
+          ev.estado AS estado_actual
+        FROM detalle_ventas dv
+        LEFT JOIN estado_venta ev ON COALESCE(dv.estado_id, 1) = ev.id
+        WHERE dv.id = ?
+      `;
 
-      db.run('UPDATE detalle_ventas SET estado_id = ? WHERE id = ?', [estado_venta_id, detalle_id], function (err) {
+      db.get(sqlDetalleActual, [detalle_id], (err, row) => {
 
         if (err) {
           return res.status(500).json({
-            error: 'Error al actualizar el detalle'
+            error: 'Error al consultar el detalle'
           });
         }
 
-        db.all('SELECT DISTINCT estado_id FROM detalle_ventas WHERE venta_id = ?', [ventaId], (err, estadosDistintos) => {
+        if (!row) {
+          return res.status(404).json({
+            error: 'Detalle de venta no encontrado'
+          });
+        }
+
+        const ventaId = row.venta_id;
+        const estadoActualId = row.estado_id;
+        const estadoActualNombre = row.estado_actual;
+
+        if (estadoActualId === estadoDestino.id) {
+          return res.status(400).json({
+            error: `El pedido ya se encuentra en estado "${estadoActualNombre}"`
+          });
+        }
+
+        const transicionesPermitidas = TRANSICIONES_POR_ROL[rol][estadoActualId] || [];
+
+        if (transicionesPermitidas.length === 0) {
+          return res.status(403).json({
+            error: `Con tu rol, no puedes modificar un pedido en estado "${estadoActualNombre}"`
+          });
+        }
+
+        if (!transicionesPermitidas.includes(estadoDestino.id)) {
+          return res.status(403).json({
+            error: `Transición no permitida para tu rol: no se puede pasar de "${estadoActualNombre}" a "${estadoDestino.estado}"`
+          });
+        }
+
+        // actualizar detalle y sincronizar venta general si aplica
+        db.run('UPDATE detalle_ventas SET estado_id = ? WHERE id = ?', [estadoDestino.id, detalle_id], function (err) {
 
           if (err) {
             return res.status(500).json({
-              error: 'Error al verificar estados generales'
+              error: 'Error al actualizar el detalle'
             });
           }
 
-          if (estadosDistintos.length === 1 && estadosDistintos[0].estado_id !== null) {
+          db.all('SELECT DISTINCT estado_id FROM detalle_ventas WHERE venta_id = ?', [ventaId], (err, estadosDistintos) => {
 
-            db.run('UPDATE ventas SET estado_id = ? WHERE id = ?', [estado_venta_id, ventaId], (err) => {
+            if (err) {
+              return res.status(500).json({
+                error: 'Error al verificar estados generales'
+              });
+            }
 
-              if (err) {
-                console.error('Error al actualizar venta general');
-              }
+            if (estadosDistintos.length === 1 && estadosDistintos[0].estado_id !== null) {
 
+              db.run('UPDATE ventas SET estado_id = ? WHERE id = ?', [estadoDestino.id, ventaId], (err) => {
+
+                if (err) {
+                  console.error('Error al actualizar venta general');
+                }
+
+                return res.json({
+                  success: true,
+                  message: `Detalle actualizado a "${estadoDestino.estado}". Venta general sincronizada.`
+                });
+              });
+
+            } else {
               return res.json({
                 success: true,
-                message: `Detalle actualizado. Venta general sincronizada con el estado ID: ${estado_venta_id}`
+                message: `Estado del producto actualizado a "${estadoDestino.estado}". Venta general sin cambios.`
               });
-            });
-
-          } else {
-            return res.json({
-              success: true,
-              message: 'Estado del producto actualizado correctamente. Venta general sin cambios.'
-            });
-          }
+            }
+          });
         });
       });
     });

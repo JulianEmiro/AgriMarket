@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from "react";
 import ProductorLayout from "../components/ProductorLayout";
 import { toast } from "react-hot-toast";
-import { useAuth } from "../context/AuthContext"; 
+import { useAuth } from "../context/AuthContext";
 import {
   InboxArrowDownIcon,
 } from "@heroicons/react/24/outline";
@@ -21,12 +21,22 @@ const ESTADOS_VENTA = [
   { id: 6, label: 'Rechazada', color: 'bg-red-100 text-red-700' },
   { id: 7, label: 'Cancelada', color: 'bg-slate-200 text-slate-700' }
 ];
+const TRANSICIONES_PRODUCTOR = {
+  1: [2, 6],
+  2: [3],
+  3: [4],
+  4: [5],
+  5: [],
+  6: [],
+  7: [],
+}
 
 const ProductorSolicitudes = () => {
-  const { usuario } = useAuth(); 
-  
+  const { usuario } = useAuth();
+
   const [solicitudes, setSolicitudes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [actualizandoId, setActualizandoId] = useState(null);
   const [globalFilter, setGlobalFilter] = useState("");
 
   const [pagination, setPagination] = useState({
@@ -38,15 +48,15 @@ const ProductorSolicitudes = () => {
     // Verificamos que el usuario y su ID existan antes de hacer el fetch
     if (!usuario || !usuario.id) {
       setLoading(false);
-      return; 
+      return;
     }
 
     setLoading(true);
     try {
       const res = await fetch(`https://agrimarket-yfbo.onrender.com/api/ventas/productor/${usuario.id}`);
-      
+
       if (!res.ok) throw new Error("Error al obtener solicitudes");
-      
+
       const ventas = await res.json();
 
       const solicitudesPlanas = [];
@@ -54,7 +64,7 @@ const ProductorSolicitudes = () => {
         if (venta.detalles_productor) {
           venta.detalles_productor.forEach(detalle => {
             solicitudesPlanas.push({
-              ...detalle, 
+              ...detalle,
               venta_id: venta.id,
               cliente_nombre: venta.cliente_nombre,
               cliente_telefono: venta.cliente_telefono,
@@ -78,16 +88,28 @@ const ProductorSolicitudes = () => {
     cargarSolicitudes();
   }, [usuario]);
 
-  const handleCambiarEstado = async (detalle_id, nuevo_estado_id) => {
+  const handleCambiarEstado = async (detalle_id, estado_actual, nuevo_estado_id) => {
+    if (estado_actual === nuevo_estado_id) return;
+
+    const permitidos = TRANSICIONES_PRODUCTOR[estado_actual] || [];
+    if (!permitidos.includes(nuevo_estado_id)) {
+      toast.error("Cambio de estado no permitido");
+      return;
+    }
+
+    setActualizandoId(detalle_id);
     try {
       const res = await fetch(`https://agrimarket-yfbo.onrender.com/api/ventas/detalle/${detalle_id}/estado`, {
         method: 'PUT',
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ estado_venta_id: nuevo_estado_id })
+        body: JSON.stringify({
+          estado_venta_id: nuevo_estado_id,
+          rol: 3
+        })
       });
-      
+
       const data = await res.json();
-      
+
       if (res.ok) {
         toast.success("Estado actualizado");
         cargarSolicitudes();
@@ -97,6 +119,8 @@ const ProductorSolicitudes = () => {
     } catch (error) {
       console.error("Error en petición PUT:", error);
       toast.error("Error de conexión");
+    } finally {
+      setActualizandoId(null);
     }
   };
 
@@ -144,14 +168,37 @@ const ProductorSolicitudes = () => {
         cell: ({ row }) => {
           const estadoActual = row.original.estado_id || 1;
           const configEstado = ESTADOS_VENTA.find(e => e.id === estadoActual) || ESTADOS_VENTA[0];
+          const permitidos = TRANSICIONES_PRODUCTOR[estadoActual] || [];
+          const esEstadoFinal = permitidos.length === 0;
+
+          if (esEstadoFinal) {
+            return (
+              <span
+                className={`inline-block px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider ${configEstado.color}`}
+              >
+                {configEstado.label}
+              </span>
+            );
+          }
+
+          const opcionesDisponibles = ESTADOS_VENTA.filter(
+            est => est.id === estadoActual || permitidos.includes(est.id)
+          );
 
           return (
             <select
               value={estadoActual}
-              onChange={(e) => handleCambiarEstado(row.original.detalle_id, Number(e.target.value))}
-              className={`px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider outline-none cursor-pointer border-r-8 border-transparent transition-all ${configEstado.color}`}
+              disabled={actualizandoId === row.original.detalle_id}
+              onChange={(e) =>
+                handleCambiarEstado(
+                  row.original.detalle_id,
+                  estadoActual,
+                  Number(e.target.value)
+                )
+              }
+              className={`px-3 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider outline-none cursor-pointer border-r-8 border-transparent transition-all disabled:opacity-60 disabled:cursor-not-allowed ${configEstado.color}`}
             >
-              {ESTADOS_VENTA.map(est => (
+              {opcionesDisponibles.map(est => (
                 <option key={est.id} value={est.id} className="bg-white text-slate-800">
                   {est.label}
                 </option>
@@ -161,12 +208,12 @@ const ProductorSolicitudes = () => {
         },
       },
     ],
-    []
+    [actualizandoId, usuario] // <-- antes era []
   );
 
   const datosFiltrados = useMemo(() => {
     if (!globalFilter) return solicitudes;
-    return solicitudes.filter(s => 
+    return solicitudes.filter(s =>
       s.producto.toLowerCase().includes(globalFilter.toLowerCase()) ||
       s.cliente_nombre.toLowerCase().includes(globalFilter.toLowerCase())
     );
