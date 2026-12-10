@@ -8,6 +8,7 @@ import {
   ShoppingCartIcon,
   ShieldCheckIcon,
   BanknotesIcon,
+  UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import { CarritoContext } from "../context/CarritoContext";
 import { precioAntes, formatoPrecio } from "../utils/ofertas";
@@ -38,6 +39,10 @@ const Carrito = ({ Eliminar, Agregar }) => {
     return antes ? s + (antes - item.precio) * item.cantidad : s;
   }, 0);
 
+  const productores = new Set(
+    carrito.map((item) => item.vendedor_id ?? `${item.vendedor_nombres ?? ""} ${item.vendedor_apellidos ?? ""}`.trim()).filter(Boolean)
+  ).size;
+
   const cerrar = () => setCarritoVisible(false);
 
   if (carrito.length === 0) {
@@ -67,6 +72,28 @@ const Carrito = ({ Eliminar, Agregar }) => {
         {unidades} {unidades === 1 ? "unidad" : "unidades"} · {carrito.length}{" "}
         {carrito.length === 1 ? "producto" : "productos"}
       </p>
+
+      {/* Apoyo a productores locales */}
+      <section
+        aria-label="Resumen de tu compra local"
+        className="-mt-2 flex items-start gap-3 rounded-2xl border border-[#C9D6C0] bg-[#E3F1E7] p-4"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#14432F]">
+          <UserGroupIcon className="h-5 w-5" />
+        </span>
+        <div className="text-sm">
+          <p className="font-bold text-[#17261D]">
+            {productores > 0
+              ? `Estás apoyando a ${productores} ${productores === 1 ? "productor local" : "productores locales"}`
+              : "Estás apoyando a productores locales"}
+          </p>
+          <p className="mt-0.5 text-[#4F6355]">
+            {ahorro > 0
+              ? `Con las ofertas de hoy ahorras ${formatoPrecio(ahorro)}. Envío gratis y pago contra entrega.`
+              : "Productos frescos directo del campo, con envío gratis y pago contra entrega."}
+          </p>
+        </div>
+      </section>
 
       {/* Productos */}
       <ul className="flex flex-col gap-3">
