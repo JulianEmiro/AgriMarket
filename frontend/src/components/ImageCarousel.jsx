@@ -84,7 +84,7 @@ function ImageCarousel({
   const slide = slides[actual];
 
   return (
-    <section id="inicio" className="w-full scroll-mt-[100px] bg-[#EAF0E2] pt-[100px]">
+    <section id="inicio" className="w-full scroll-mt-[144px] bg-[#EAF0E2] pt-[144px]">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-10 lg:grid-cols-2 lg:py-14">
         {/* Columna izquierda: texto + buscador */}
         <div>

@@ -6,6 +6,7 @@ import LogoCarousel from './components/LogoCarousel';
 import HowItWorks from './components/HowItWorks';
 import Footer from './components/Footer';
 import './App.css';
+import { useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import ImageCarousel from './components/ImageCarousel';
 import { CarritoContext } from "./context/CarritoContext";
@@ -42,6 +43,23 @@ function App() {
   const [orden, setOrden] = useState("recientes");
   const [soloConStock, setSoloConStock] = useState(false);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false); // solo móvil
+
+  // Búsqueda, categoría o ubicación elegidas desde el navbar (llegan en location.state)
+  const location = useLocation();
+  useEffect(() => {
+    const estado = location.state;
+    if (!estado) return;
+    if (typeof estado.busqueda === "string") setBusqueda(estado.busqueda);
+    if (estado.categoria) setCategoriaSeleccionada(estado.categoria);
+    if (estado.municipio !== undefined) setMunicipiosSel(estado.municipio ? [estado.municipio] : []);
+  }, [location]);
+
+  // esto pa oscilar entre las de front precargadas y las nuevas de back
+  const obtenerUrlImagen = (ruta) => {
+    if (!ruta) return "/images/placeholder.jpg";
+    if (ruta.startsWith('/uploads/')) return `https://agrimarket-yfbo.onrender.com${ruta}`;
+    return ruta;
+  };
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -240,7 +258,7 @@ function App() {
       />
 
       {/* PRODUCTOS DE TEMPORADA */}
-      <section id="productos" className="mx-auto max-w-6xl scroll-mt-[116px] px-4 pt-14 pb-4">
+      <section id="productos" className="mx-auto max-w-6xl scroll-mt-[160px] px-4 pt-14 pb-4">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-2xl font-extrabold tracking-tight text-[#17261D] sm:text-3xl">
             Productos de temporada
@@ -265,7 +283,7 @@ function App() {
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[260px_1fr]">
           {/* PANEL DE FILTROS */}
           <aside
-            className={`${filtrosAbiertos ? "flex" : "hidden"} flex-col gap-5 rounded-2xl border border-[#E1E8DA] bg-white p-5 lg:sticky lg:top-[116px] lg:flex`}
+            className={`${filtrosAbiertos ? "flex" : "hidden"} flex-col gap-5 rounded-2xl border border-[#E1E8DA] bg-white p-5 lg:sticky lg:top-[160px] lg:flex`}
           >
             <div className="flex items-center justify-between">
               <b className="text-[#17261D]">Filtros</b>

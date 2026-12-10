@@ -23,7 +23,7 @@ const ListadoProductosPagina = ({ titulo, descripcion, productos, cargando, erro
       <Navbar onAbrirCarrito={() => setCarritoVisible(true)} />
       <Toaster position="bottom-right" />
 
-      <main className="mx-auto w-full max-w-6xl flex-grow px-4 pb-14 pt-[124px]">
+      <main className="mx-auto w-full max-w-6xl flex-grow px-4 pb-14 pt-[168px]">
         <Link
           to="/"
           className="mb-4 inline-flex items-center gap-1 text-sm font-bold text-[#14432F] hover:underline"

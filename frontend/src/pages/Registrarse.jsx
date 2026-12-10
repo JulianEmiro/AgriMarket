@@ -135,7 +135,7 @@ const Registrarse = () => {
     <div className="min-h-screen bg-gray-100 flex flex-col">
       <Navbar />
       <Toaster position="bottom-right" />
-      <main className="flex flex-grow items-center justify-center px-4 pt-[120px] pb-10">
+      <main className="flex flex-grow items-center justify-center px-4 pt-[164px] pb-10">
         <div className="bg-white flex flex-col md:flex-row rounded-3xl shadow-xl overflow-hidden max-w-5xl w-full">
           {/* Formulario */}
           <div className="w-full md:w-3/5 p-8 sm:p-10">

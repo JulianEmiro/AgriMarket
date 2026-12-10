@@ -13,6 +13,8 @@ import PrivateRoute from "./PrivateRoute";
 import ProductorSolicitudes from "../pages/ProductorSolicitudes";
 import Ofertas from "../pages/Ofertas";
 import UltimosIngresos from "../pages/UltimosIngresos";
+import Favoritos from "../pages/Favoritos";
+import Ayuda from "../pages/Ayuda";
 
 const AppRoutes = () => {
   return (
@@ -24,6 +26,8 @@ const AppRoutes = () => {
       <Route path="/contacto" element={<ContactoPage  />} />
       <Route path="/ofertas" element={<Ofertas />} />
       <Route path="/ultimos-ingresos" element={<UltimosIngresos />} />
+      <Route path="/favoritos" element={<Favoritos />} />
+      <Route path="/ayuda" element={<Ayuda />} />
 
       {/* Rutas Protegidas (Solo Admin) */}
       <Route

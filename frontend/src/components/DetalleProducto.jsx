@@ -99,8 +99,8 @@ const DetalleProducto = () => {
     <div className="flex min-h-screen flex-col bg-[#F5F7F1]">
       <Navbar onAbrirCarrito={() => setCarritoVisible(true)} />
 
-      {/* pt-[124px] = encabezado fijo (100px) + 24px de aire */}
-      <main className="mx-auto w-full max-w-6xl flex-grow px-4 pb-14 pt-[124px]">
+      {/* pt-[168px] = encabezado fijo (144px) + 24px de aire */}
+      <main className="mx-auto w-full max-w-6xl flex-grow px-4 pb-14 pt-[168px]">
         {/* Migas de pan */}
         <div className="mb-5 flex flex-wrap items-center gap-2 text-sm">
           <Link

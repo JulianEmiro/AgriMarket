@@ -71,7 +71,7 @@ const CategoriasDestacadas = ({ productos, seleccionada, onSeleccionar }) => {
     activa ? "ring-4 ring-[#14432F] ring-offset-2 ring-offset-[#F5F7F1]" : "ring-1 ring-black/5";
 
   return (
-    <section id="categorias" className="mx-auto max-w-6xl scroll-mt-[116px] px-4 pt-14">
+    <section id="categorias" className="mx-auto max-w-6xl scroll-mt-[160px] px-4 pt-14">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-extrabold tracking-tight text-[#17261D] sm:text-3xl">

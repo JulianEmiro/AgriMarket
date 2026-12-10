@@ -45,7 +45,7 @@ const Login = () => {
     <div className="min-h-screen bg-gray-100 flex flex-col">
       <Navbar />
       <Toaster position="bottom-right" />
-      <main className="flex flex-grow items-center justify-center px-4 pt-[120px] pb-0">
+      <main className="flex flex-grow items-center justify-center px-4 pt-[164px] pb-0">
         <div className="bg-white flex flex-col md:flex-row rounded-3xl shadow-xl overflow-hidden max-w-4xl w-full">
 
         {/* Formulario */}

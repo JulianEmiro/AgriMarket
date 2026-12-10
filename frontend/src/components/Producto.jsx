@@ -2,8 +2,14 @@ import React, { memo } from "react";
 import { Link } from "react-router-dom";
 import { esOferta, precioAntes, formatoPrecio } from "../utils/ofertas";
 import { obtenerUnidad } from "../utils/unidades";
+import { HeartIcon } from "@heroicons/react/24/outline";
+import { HeartIcon as HeartSolidIcon } from "@heroicons/react/24/solid";
+import { useFavoritos } from "../context/FavoritosContext";
 
 const Producto = ({ producto, agregarAlCarrito }) => {
+  const { esFavorito, alternarFavorito } = useFavoritos();
+  const favorito = esFavorito(producto.id);
+
   const handleAgregar = (e) => {
     e.preventDefault();
     if (producto.stock > 0) {
@@ -44,7 +50,19 @@ const Producto = ({ producto, agregarAlCarrito }) => {
     .join(" ");
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E1E8DA] bg-white transition-shadow duration-300 hover:shadow-md">
+    <article className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E1E8DA] bg-white transition-shadow duration-300 hover:shadow-md">
+      {/* Favorito: fuera del Link para no navegar al tocarlo */}
+      <button
+        type="button"
+        onClick={() => alternarFavorito(producto)}
+        aria-pressed={favorito}
+        aria-label={favorito ? `Quitar ${producto.nombre} de favoritos` : `Agregar ${producto.nombre} a favoritos`}
+        title={favorito ? "Quitar de favoritos" : "Agregar a favoritos"}
+        className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#14432F] shadow-sm transition-colors hover:bg-white"
+      >
+        {favorito ? <HeartSolidIcon className="h-5 w-5 text-red-500" /> : <HeartIcon className="h-5 w-5" />}
+      </button>
+
       {/* Imagen + nombre + vendedor: llevan al detalle */}
       <Link to={`/producto/${producto.id}`} className="flex flex-col">
         <div className="group relative overflow-hidden bg-[#DCE6D3]">

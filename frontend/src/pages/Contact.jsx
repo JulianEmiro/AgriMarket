@@ -9,8 +9,8 @@ const ContactoPage = () => {
       <Navbar />
       <Toaster position="bottom-right" />
 
-      {/* pt-[100px] = barra de envíos (36px) + navbar (64px) */}
-      <main className="flex-1 pt-[100px]">
+      {/* pt-[144px] = barra de envíos (36px) + navbar (64px) + sub-barra (44px) */}
+      <main className="flex-1 pt-[144px]">
         <Contact />
       </main>
 
