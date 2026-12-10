@@ -1,9 +1,8 @@
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRightIcon, TagIcon } from "@heroicons/react/24/outline";
-import Producto from "./Producto";
+import { ArrowRightIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { CarritoContext } from "../context/CarritoContext";
-import { esOferta, obtenerDescuento } from "../utils/ofertas";
+import { esOferta } from "../utils/ofertas";
 
 const obtenerUrlImagen = (ruta) => {
   if (!ruta) return "/images/placeholder.jpg";
@@ -11,66 +10,137 @@ const obtenerUrlImagen = (ruta) => {
   return ruta;
 };
 
+// Una frase por fila; se alternan a izquierda y derecha del producto
+const FRASES = [
+  {
+    titulo: "Fresco de la finca a tu mesa.",
+    texto: "Sin bodegas ni intermediarios: el productor cosecha y te lo enviamos.",
+  },
+  {
+    titulo: "Cada compra es un pago justo para quien siembra.",
+    texto: "Tu dinero llega directo a las familias campesinas de Cundinamarca.",
+  },
+  {
+    titulo: "Sabor de temporada, precio de cosecha.",
+    texto: "Aprovecha las ofertas mientras dure la cosecha.",
+  },
+];
+
+// Mezcla Fisher-Yates
+const mezclar = (lista) => {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+};
+
+/** Tarjeta destacada: foto grande, solo el nombre y las acciones. */
+const TarjetaDestacada = ({ producto, disponible, onAgregar }) => (
+  <article className="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-[#E1E8DA] transition-shadow hover:shadow-lg">
+    <Link to={`/producto/${producto.id}`} className="relative block overflow-hidden bg-[#DCE6D3]" tabIndex={-1}>
+      <img
+        src={obtenerUrlImagen(producto.imagen)}
+        alt={producto.nombre}
+        className="h-64 w-full object-cover transition-transform duration-500 group-hover:scale-105 sm:h-72"
+      />
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0E3323]/80 via-transparent to-transparent" />
+      <h3 className="absolute bottom-4 left-5 right-5 text-2xl font-extrabold leading-tight text-white drop-shadow">
+        {producto.nombre}
+      </h3>
+    </Link>
+
+    <div className="flex gap-3 p-4">
+      <button
+        type="button"
+        onClick={() => onAgregar(producto)}
+        disabled={!disponible}
+        className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold transition-colors ${
+          disponible
+            ? "bg-[#14432F] text-white hover:bg-[#0E3323] active:scale-[0.98]"
+            : "cursor-not-allowed bg-gray-100 text-gray-400"
+        }`}
+      >
+        {disponible ? (
+          <>
+            <PlusIcon className="h-4 w-4" />
+            Agregar
+          </>
+        ) : (
+          "Agotado"
+        )}
+      </button>
+      <Link
+        to={`/producto/${producto.id}`}
+        aria-label={`Ver más de ${producto.nombre}`}
+        className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#14432F] text-sm font-bold text-[#14432F] transition-colors hover:bg-[#EAF0E2]"
+      >
+        Ver más
+        <ArrowRightIcon className="h-4 w-4" />
+      </Link>
+    </div>
+  </article>
+);
+
 /**
- * Vitrina del inicio con las mejores ofertas (mayor descuento primero).
- * El stock que se muestra descuenta lo que el comprador ya tiene en el carrito.
+ * Ofertas destacadas en zigzag: producto al azar + frase, alternando de lado en cada fila.
+ * Los productos se eligen una sola vez al cargar, para que no cambien al agregar al carrito.
  */
-const OfertasSemana = ({ onAgregar, limite = 4 }) => {
+const OfertasSemana = ({ onAgregar }) => {
   const { productos, carrito, agregarAlCarrito } = useContext(CarritoContext);
+  const [elegidos, setElegidos] = useState([]);
 
-  const ofertas = useMemo(
-    () =>
-      productos
-        .filter((p) => Number(p.estado_id) === 1 && esOferta(p))
-        .map((p) => ({
-          ...p,
-          imagen: obtenerUrlImagen(p.imagen),
-          stock: Math.max(0, p.stock - (carrito.find((c) => c.id === p.id)?.cantidad || 0)),
-        }))
-        .filter((p) => p.stock > 0)
-        .sort((a, b) => (obtenerDescuento(b.etiqueta) || 0) - (obtenerDescuento(a.etiqueta) || 0))
-        .slice(0, limite),
-    [productos, carrito, limite]
-  );
+  useEffect(() => {
+    if (elegidos.length > 0 || productos.length === 0) return;
+    const ofertas = productos.filter((p) => Number(p.estado_id) === 1 && p.stock > 0 && esOferta(p));
+    setElegidos(mezclar(ofertas).slice(0, FRASES.length).map((p) => p.id));
+  }, [productos, elegidos.length]);
 
-  if (ofertas.length === 0) return null;
+  const filas = elegidos.map((id) => productos.find((p) => p.id === id)).filter(Boolean);
+  if (filas.length === 0) return null;
 
-  const mayorDescuento = Math.max(0, ...ofertas.map((p) => obtenerDescuento(p.etiqueta) || 0));
+  const agregar = onAgregar || agregarAlCarrito;
+  const disponible = (p) => p.stock - (carrito.find((c) => c.id === p.id)?.cantidad || 0) > 0;
 
   return (
-    <section id="ofertas-semana" aria-labelledby="titulo-ofertas-semana" className="mx-auto max-w-6xl px-4 pt-14">
-      <div className="rounded-3xl bg-[#FDF1EA] p-5 sm:p-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBD9C9] px-3 py-1 text-xs font-bold text-[#6B2A0E]">
-              <TagIcon className="h-4 w-4" />
-              {mayorDescuento > 0 ? `Hasta ${mayorDescuento}% de descuento` : "Precios especiales"}
-            </span>
-            <h2
-              id="titulo-ofertas-semana"
-              className="mt-3 text-2xl font-extrabold tracking-tight text-[#17261D] sm:text-3xl"
-            >
-              Ofertas de la semana
-            </h2>
-            <p className="mt-1 text-sm text-[#4F6355]">
-              Lo mejor de la cosecha a precio especial, mientras haya disponibilidad.
-            </p>
-          </div>
-
-          <Link
-            to="/ofertas"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#14432F] px-4 text-sm font-bold text-[#14432F] transition-colors hover:bg-[#14432F] hover:text-white"
-          >
-            Ver todas las ofertas
-            <ArrowRightIcon className="h-4 w-4" />
-          </Link>
+    <section id="ofertas-semana" aria-labelledby="titulo-ofertas-semana" className="mx-auto max-w-6xl px-4 pt-16">
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-[#6B2A0E]">Ofertas de la semana</p>
+          <h2 id="titulo-ofertas-semana" className="mt-2 text-2xl font-extrabold tracking-tight text-[#17261D] sm:text-3xl">
+            Escogidos para ti
+          </h2>
         </div>
+        <Link to="/ofertas" className="inline-flex items-center gap-1 text-sm font-bold text-[#14432F] hover:underline">
+          Ver todas las ofertas
+          <ArrowRightIcon className="h-4 w-4" />
+        </Link>
+      </div>
 
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {ofertas.map((prod) => (
-            <Producto key={prod.id} producto={prod} agregarAlCarrito={onAgregar || agregarAlCarrito} />
-          ))}
-        </div>
+      <div className="flex flex-col gap-12 md:gap-16">
+        {filas.map((producto, i) => {
+          const frase = FRASES[i];
+          const productoALaDerecha = i % 2 === 1;
+
+          return (
+            <div key={producto.id} className="grid items-center gap-6 md:grid-cols-2 md:gap-12">
+              <div className={productoALaDerecha ? "md:order-2" : ""}>
+                <TarjetaDestacada producto={producto} disponible={disponible(producto)} onAgregar={agregar} />
+              </div>
+
+              <blockquote className={`${productoALaDerecha ? "md:order-1 md:text-right" : ""}`}>
+                <span aria-hidden="true" className="block text-6xl font-extrabold leading-none text-[#F6D77A]">
+                  “
+                </span>
+                <p className="-mt-4 text-2xl font-extrabold leading-snug tracking-tight text-[#17261D] sm:text-3xl">
+                  {frase.titulo}
+                </p>
+                <p className="mt-3 text-base text-[#4F6355]">{frase.texto}</p>
+              </blockquote>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
