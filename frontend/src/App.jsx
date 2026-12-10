@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Modal from './components/Modal';
 import LogoCarousel from './components/LogoCarousel';
 import HowItWorks from './components/HowItWorks';
+import OfertasSemana from './components/OfertasSemana';
 import Footer from './components/Footer';
 import './App.css';
 import { useLocation } from 'react-router-dom';
@@ -473,6 +474,7 @@ function App() {
         <Comprar />
       </Modal>
 
+      <OfertasSemana onAgregar={restarStocklocal} />
       <LogoCarousel />
       <HowItWorks />
       <Footer />
