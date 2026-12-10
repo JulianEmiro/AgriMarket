@@ -28,6 +28,9 @@ function App() {
     agregarAlCarrito,
     obtenerProductosPaginados,
     error,
+    comprarVisible,
+    setComprarVisible,
+    eliminarDelCarrito
   } = useContext(CarritoContext);
 
   const [productosPaginados, setProductosPaginados] = useState([]);
@@ -66,7 +69,7 @@ function App() {
     const cargarDatos = async () => {
       setLoadingLocal(true);
       const filtro = categoriaSeleccionada === "todos" ? "" : categoriaSeleccionada;
-      
+
       const res = await obtenerProductosPaginados({
         page: paginaActual,
         pageSize: PAGE_SIZE,
@@ -87,7 +90,7 @@ function App() {
     };
 
     cargarDatos();
-  }, [paginaActual, categoriaSeleccionada, obtenerProductosPaginados]);
+  }, [paginaActual, categoriaSeleccionada]);
 
   useEffect(() => {
     setPaginaActual(1);

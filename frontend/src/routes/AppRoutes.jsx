@@ -70,6 +70,14 @@ const AppRoutes = () => {
           </PrivateRoute>
         }
       />
+      <Route
+        path="/productor-Solicitudes"
+        element={
+          <PrivateRoute>
+            <ProductorSolicitudes />
+          </PrivateRoute>
+        }
+      />
 
       {/* Redirección por defecto */}
       <Route path="*" element={<Navigate to="/" />} />

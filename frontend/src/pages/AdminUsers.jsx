@@ -1,7 +1,7 @@
 import { useContext, useMemo, useState, useEffect } from "react";
 
 import AdminLayout from "../components/AdminLayout";
-
+import { toast ,Toaster} from 'react-hot-toast';
 import { UserContext } from "../context/UserContext";
 import UserForm from "../components/UserForm";
 import SortableHeader from "../components/SortableHeader";
@@ -23,7 +23,10 @@ const AdminUsers = () => {
     obtenerUsuariosPaginados,
     eliminarUsuario,
     loadingUsers,
+    guardarUsuario,
   } = useContext(UserContext);
+
+  const [vista, setVista] = useState("tabla");
 
   const [globalFilter, setGlobalFilter] = useState("");
 
@@ -96,12 +99,22 @@ const AdminUsers = () => {
   const handleEliminar = async (id) => {
     if (window.confirm("¿Estás seguro de eliminar este usuario?")) {
       const exito = await eliminarUsuario(id);
-
       if (exito) {
         cargarUsuarios();
       }
     }
   };
+
+  const handleGuardarUsuario = async (datosUsuario) => {
+    const exito = await guardarUsuario(datosUsuario);
+    console.log(exito);
+    if (exito) {
+      setVista("tabla");
+      cargarUsuarios();
+    }
+  };
+
+
 
   const columns = useMemo(
     () => [
@@ -124,7 +137,7 @@ const AdminUsers = () => {
       },
 
       {
-        accessorKey: "rol",
+        accessorKey: "rol_id", // <-- Cambiado a rol_id
         header: "Rol",
         cell: ({ getValue, row }) => {
           const val = Number(getValue() || row.original.rol);
@@ -198,121 +211,34 @@ const AdminUsers = () => {
   return (
     <AdminLayout activeTab="usuarios">
       <div className="space-y-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-              <UserIcon className="h-8 w-8 text-blue-600" />
-              Gestión de Usuarios
-            </h1>
-
-            <p className="text-slate-500 mt-2 font-medium">
-              Administra los accesos y roles de la plataforma.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setUsuarioEditando({})}
-            className="flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl text-sm font-bold transition-all shadow-lg shadow-blue-600/20"
-          >
-            <PlusIcon className="h-5 w-5" />
-            Nuevo Usuario
-          </button>
-        </div>
-
-        {/* Card */}
-        <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
-          {/* Search */}
-          <div className="p-6 border-b border-slate-100">
-            <input
-              type="text"
-              placeholder="Buscar por nombre o correo..."
-              value={globalFilter}
-              onChange={(e) => {
-                setGlobalFilter(e.target.value);
-
-                setPagination((prev) => ({
-                  ...prev,
-                  pageIndex: 0,
-                }));
-              }}
-              className="w-full md:w-96 bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
-            />
-          </div>
-
-          {/* Table */}
-          <div className="overflow-x-auto">
-            {loadingUsers ? (
-              <div className="py-16 text-center text-slate-500 font-medium">
-                Cargando usuarios...
+        <Toaster position="bottom-right"/>
+        {/* Renderizado condicional entre Formulario y Tabla */}
+        {vista === "formulario" ? (
+          <UserForm
+            usuario={usuarioEditando}
+            onSave={handleGuardarUsuario}
+            onCancel={() => setVista("tabla")}
+          />
+        ) : (
+          <>
+            {/* Header de la Tabla */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                  <UserIcon className="h-8 w-8 text-[#14432F]" />
+                  Gestión de Usuarios
+                </h1>
+                <p className="text-slate-500 mt-2 font-medium">
+                  Administra los accesos y roles de la plataforma.
+                </p>
               </div>
-            ) : (
-              <table className="w-full text-left">
-                <thead>
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <tr
-                      key={headerGroup.id}
-                      className="bg-slate-50 border-b border-slate-100"
-                    >
-                      {headerGroup.headers.map((header) => (
-                        <th
-                          key={header.id}
-                          className="px-6 py-4 text-[11px] font-extrabold uppercase tracking-wider text-slate-400"
-                        >
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                        </th>
-                      ))}
-                    </tr>
-                  ))}
-                </thead>
-
-                <tbody className="divide-y divide-slate-100">
-                  {table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-slate-50 transition-colors"
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <td
-                          key={cell.id}
-                          className="px-6 py-4 text-sm text-slate-700 font-medium"
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          {/* Pagination */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-6 border-t border-slate-100">
-            <div className="text-sm text-slate-500 font-medium">
-              Mostrando {usuariosPaginados.length} de {totalUsuarios} usuarios
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-                className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold hover:bg-slate-50 disabled:opacity-50 transition-all"
-              >
-                Anterior
-              </button>
 
               <button
                 onClick={handleCrearNuevo}
                 className="flex items-center gap-2 px-5 py-3 bg-[#14432F] hover:bg-[#0E3323] text-white rounded-2xl text-sm font-bold transition-all shadow-lg shadow-green-900/20"
               >
-                Siguiente
+                <PlusIcon className="h-5 w-5" />
+                Nuevo Usuario
               </button>
             </div>
 

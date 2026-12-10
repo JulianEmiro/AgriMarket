@@ -39,6 +39,29 @@ export const UserProvider = ({ children }) => {
     }
   };
 
+const obtenerUsuariosPorRol = async (rolId) => {
+    try {
+      const response = await fetch(`https://agrimarket-yfbo.onrender.com/api/usuarios`);
+      
+      if (!response.ok) throw new Error("Error al obtener todos los usuarios");
+      
+      const data = await response.json();
+      
+      // Filtramos la lista completa para que solo devuelva los del rol solicitado 
+      // Aseguramos que data sea un array antes de filtrar
+      const usuariosFiltrados = Array.isArray(data) 
+        ? data.filter(usuario => usuario.rol_id === rolId)
+        : data.usuarios?.filter(usuario => usuario.rol_id === rolId) || [];
+
+      return usuariosFiltrados;
+    } catch (err) {
+      console.error("Error al obtener usuarios por rol:", err);
+      toast.error("No se pudieron cargar los vendedores");
+      return [];
+    }
+  };
+
+
   const eliminarUsuario = async (id) => {
     try {
       const response = await fetch(`https://agrimarket-yfbo.onrender.com/api/usuarios/${id}`, {
@@ -57,11 +80,14 @@ export const UserProvider = ({ children }) => {
   };
 
   // --- Nueva función para guardar (Crear o Editar) ---
-  const guardarUsuario = async (usuario) => {
+const guardarUsuario = async (usuario) => {
     try {
       const url = usuario.id 
         ? `https://agrimarket-yfbo.onrender.com/api/usuarios/${usuario.id}` 
         : `https://agrimarket-yfbo.onrender.com/api/usuarios`;
+      // const url = usuario.id 
+      //   ? `http://localhost:3000/api/usuarios/${usuario.id}` 
+      //   : `http://localhost:3000/api/usuarios`;
       
       const method = usuario.id ? 'PUT' : 'POST';
 
@@ -71,9 +97,13 @@ export const UserProvider = ({ children }) => {
         body: JSON.stringify(usuario),
       });
 
-      if (!response.ok) throw new Error("Error al guardar usuario");
+      const data = await response.json();
 
-      toast.success(usuario.id ? "Usuario actualizado" : "Usuario creado");
+      if (!response.ok) {
+        throw new Error(data.error || "Error al procesar la solicitud");
+      }
+
+      toast.success(usuario.id ? "Usuario actualizado correctamente" : "Usuario creado correctamente");
       return true;
     } catch (err) {
       toast.error(err.message);
@@ -86,6 +116,7 @@ export const UserProvider = ({ children }) => {
       obtenerUsuariosPaginados, 
       eliminarUsuario, 
       guardarUsuario, // Agregada
+      obtenerUsuariosPorRol, // Agregada
       loadingUsers 
     }}>
       {children}

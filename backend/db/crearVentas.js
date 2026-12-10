@@ -4,12 +4,17 @@ function crearVentas(db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       cliente_documento TEXT NOT NULL,
       cliente_nombre TEXT NOT NULL,
-      cliente_email TEXT,
-      cliente_telefono TEXT,
+      cliente_email TEXT,            
+      cliente_telefono TEXT,          
       reference_code TEXT UNIQUE NOT NULL,
+      numbering_range_id INTEGER,
+      bill_number TEXT,
+      cufe TEXT,
+      qr_url TEXT,
       total REAL NOT NULL,
-      estado TEXT DEFAULT 'completado',
-      fecha_creacion TEXT DEFAULT (datetime('now', '-5 hours'))
+     estado_id INTEGER NOT NULL DEFAULT 1,
+      fecha_creacion TEXT DEFAULT (datetime('now', '-5 hours')),
+      FOREIGN KEY (estado_id) REFERENCES estado_venta(id)
     )
   `, (err) => {
     if (err) return console.error("Error creando tabla ventas:", err);
@@ -22,6 +27,8 @@ function crearVentas(db) {
         cantidad INTEGER NOT NULL,
         precio_unitario REAL NOT NULL,
         subtotal REAL NOT NULL,
+        estado_id INTEGER NOT NULL DEFAULT 1,
+        FOREIGN KEY (estado_id) REFERENCES estado_venta(id),
         FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE,
         FOREIGN KEY (producto_id) REFERENCES productos(id)
       )

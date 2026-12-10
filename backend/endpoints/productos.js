@@ -1,4 +1,25 @@
 const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+// Configuración de Multer para guardar imágenes
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const dir = './public/uploads';
+    if (!fs.existsSync(dir)){
+        fs.mkdirSync(dir, { recursive: true }); // Crea la carpeta si no existe
+    }
+    cb(null, dir);
+  },
+  filename: function (req, file, cb) {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, uniqueSuffix + path.extname(file.originalname)); 
+  }
+});
+const upload = multer({ storage: storage });
+
+
 
 // Mantener sincronizado con frontend/src/utils/unidades.js
 const UNIDADES_VALIDAS = ['kg', 'lb', 'unidad', 'docena', 'litro', 'frasco', 'paquete', 'atado', 'canastilla', 'bulto'];
@@ -116,7 +137,10 @@ module.exports = (db) => {
         u.nombres AS vendedor_nombres,
         u.apellidos AS vendedor_apellidos,
         u.genero_id AS vendedor_genero_id,
-        m.nombre AS municipio_nombre
+        m.nombre AS municipio_nombre,
+        m.code AS municipio_code,
+        m.departamento_code AS municipio_departamento_code,
+        p.estado_id AS estado_id
       FROM productos p
       JOIN estado e ON p.estado_id = e.id
       JOIN usuarios u ON p.usuario_id = u.id
@@ -250,13 +274,13 @@ module.exports = (db) => {
   router.put('/:id/estado', (req, res) => {
     const { estado_id } = req.body;
     const productoId = req.params.id;
-  
+
     if (!estado_id) {
       return res.status(400).json({
         error: 'Se requiere estado_id'
       });
     }
-  
+
     // Verificar que el estado exista
     db.get(
       'SELECT id FROM estado WHERE id = ?',
@@ -264,18 +288,18 @@ module.exports = (db) => {
       (err, row) => {
         if (err) {
           console.error('Error al consultar estado:', err);
-        
+
           return res.status(500).json({
             error: 'Error al verificar estado'
           });
         }
-      
+
         if (!row) {
           return res.status(400).json({
             error: 'El estado_id no existe'
           });
         }
-      
+
         // Actualizar estado
         db.run(
           'UPDATE productos SET estado_id = ? WHERE id = ?',
@@ -283,18 +307,18 @@ module.exports = (db) => {
           function (err) {
             if (err) {
               console.error('Error al actualizar estado:', err);
-            
+
               return res.status(500).json({
                 error: 'Error al actualizar estado'
               });
             }
-          
+
             if (this.changes === 0) {
               return res.status(404).json({
                 error: 'Producto no encontrado'
               });
             }
-          
+
             res.json({
               success: true
             });

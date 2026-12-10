@@ -1,5 +1,4 @@
 import { useContext, useMemo, useState, useEffect } from "react";
-
 import AdminLayout from "../components/AdminLayout";
 import { ProductContext } from "../context/ProductContext";
 import ProductForm from "../components/ProductForm";
@@ -21,10 +20,11 @@ import {
 } from "@tanstack/react-table";
 
 const AdminProductos = () => {
-  
   const {
     obtenerProductosPaginados,
-    loading,
+    eliminarProducto,
+    guardarProducto,
+    loadingProducts: loading,
     categorias,
     listaEtiquetas,
   } = useContext(ProductContext);
@@ -34,7 +34,6 @@ const AdminProductos = () => {
   const [vista, setVista] = useState("tabla");
 
   const [globalFilter, setGlobalFilter] = useState("");
-
   const [categoriaFilter, setCategoriaFilter] = useState("");
 
   const filtrosIniciales = { etiqueta_id: "", estado_id: "", stock: "", precio_min: "", precio_max: "" };
@@ -58,9 +57,7 @@ const AdminProductos = () => {
   };
 
   const [productoEditando, setProductoEditando] = useState(null);
-
   const [productosPaginados, setProductosPaginados] = useState([]);
-
   const [totalProductos, setTotalProductos] = useState(0);
 
   const [pagination, setPagination] = useState({
@@ -99,19 +96,8 @@ const AdminProductos = () => {
       sort_dir: sorting[0] ? (sorting[0].desc ? "desc" : "asc") : "",
     });
 
-          pageSize: pagination.pageSize,
-
-          search: globalFilter,
-
-          categoria: categoriaFilter,
-        });
-
-      setProductosPaginados(productosData);
-
-      setTotalProductos(total);
-    } catch (err) {
-      console.error("Error al cargar productos:", err);
-    }
+    setProductosPaginados(productosData || []);
+    setTotalProductos(total || 0);
   };
 
   useEffect(() => {
@@ -151,39 +137,30 @@ const AdminProductos = () => {
         accessorKey: "id",
         header: "ID",
       },
-
       {
         accessorKey: "nombre",
         header: "Producto",
-
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
             <img
-              src={
-                row.original.imagen ||
-                "/images/placeholder.jpg"
-              }
+              src={obtenerUrlImagen(row.original.imagen)}
               alt={row.original.nombre}
               className="h-11 w-11 object-cover rounded-xl border border-slate-200"
             />
-
             <div className="flex flex-col">
               <span className="font-semibold text-slate-800">
                 {row.original.nombre}
               </span>
-
               <span className="text-xs text-slate-400">
-                ID #{row.original.id}
+                {row.original.etiqueta}
               </span>
             </div>
           </div>
         ),
       },
-
       {
         accessorKey: "precio",
         header: "Precio",
-
         cell: (info) => (
           <span className="whitespace-nowrap font-bold text-slate-700">
             ${Number(info.getValue()).toLocaleString("es-CO")}
@@ -193,36 +170,30 @@ const AdminProductos = () => {
           </span>
         ),
       },
-
       {
         accessorKey: "stock",
         header: "Stock",
-
         cell: (info) => (
           <span
             className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider
-              ${
-                info.getValue() < 5
-                  ? "bg-rose-50 text-rose-600 border border-rose-200"
-                  : "bg-emerald-50 text-emerald-600 border border-emerald-200"
+              ${info.getValue() < 5
+                ? "bg-rose-50 text-rose-600 border border-rose-200"
+                : "bg-emerald-50 text-emerald-600 border border-emerald-200"
               }`}
           >
             {info.getValue()} unid.
           </span>
         ),
       },
-
       {
         accessorKey: "categoria",
         header: "Categoría",
-
         cell: ({ getValue }) => (
           <span className="text-slate-600 font-semibold">
             {getValue()}
           </span>
         ),
       },
-
       {
         accessorKey: "estado_id",
         header: "Estado",
@@ -243,7 +214,6 @@ const AdminProductos = () => {
       {
         id: "acciones",
         header: "Acciones",
-
         cell: ({ row }) => (
           <AccionesFila
             nombre={row.original.nombre}
@@ -258,106 +228,40 @@ const AdminProductos = () => {
 
   const table = useReactTable({
     data: productosPaginados,
-
     columns,
     state: { pagination, sorting },
     onPaginationChange: setPagination,
     onSortingChange: handleSortingChange,
     getCoreRowModel: getCoreRowModel(),
-
     manualPagination: true,
     manualSorting: true,
     enableMultiSort: false,
     sortDescFirst: false,
     pageCount: Math.ceil(totalProductos / pagination.pageSize),
   });
-
-  if (loading) {
-    return (
-      <AdminLayout activeTab="productos">
-        <div className="flex items-center justify-center py-32">
-          <div className="animate-spin rounded-full h-14 w-14 border-t-2 border-b-2 border-blue-600"></div>
-        </div>
-      </AdminLayout>
-    );
-  }
+  
+  const Layout = usuario?.rol === 3 ? ProductorLayout : AdminLayout;
 
   return (
-    <AdminLayout activeTab="productos">
+    <Layout activeTab="productos">
       <div className="space-y-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-              <CubeIcon className="h-8 w-8 text-blue-600" />
-              Gestión de Productos
-            </h1>
-
-            <p className="text-slate-500 mt-2 font-medium">
-              Administra el inventario y catálogo de la
-              tienda.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setProductoEditando({})}
-            className="flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl text-sm font-bold transition-all shadow-lg shadow-blue-600/20"
-          >
-            <PlusIcon className="h-5 w-5" />
-            Nuevo Producto
-          </button>
-        </div>
-
-        {/* Card */}
-        <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">
-          {/* Filters */}
-          <div className="p-6 border-b border-slate-100 flex flex-col lg:flex-row gap-4">
-            <input
-              type="text"
-              placeholder="Buscar producto..."
-              value={globalFilter}
-              onChange={(e) => {
-                setGlobalFilter(e.target.value);
-
-                setPagination((prev) => ({
-                  ...prev,
-                  pageIndex: 0,
-                }));
-              }}
-              className="w-full lg:w-80 bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
-            />
-
-            <select
-              value={categoriaFilter}
-              onChange={(e) => {
-                setCategoriaFilter(e.target.value);
-
-                setPagination((prev) => ({
-                  ...prev,
-                  pageIndex: 0,
-                }));
-              }}
-              className="w-full lg:w-64 bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 transition-all"
-            >
-              <option value="">
-                Todas las categorías
-              </option>
-
-              {categorias
-                ?.filter((cat) => cat !== "todos")
-                .map((cat, i) => (
-                  <option key={i} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-            </select>
-          </div>
-
-          {/* Table */}
-          <div className="overflow-x-auto">
-            {productosPaginados.length === 0 ? (
-              <div className="py-16 text-center text-slate-500 font-medium">
-                No se encontraron productos.
+        {vista === "formulario" ? (
+          <ProductForm
+            producto={productoEditando}
+            onSave={handleGuardarProducto}
+            onCancel={() => setVista("tabla")}
+          />
+        ) : (
+          <>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                  <CubeIcon className="h-8 w-8 text-[#14432F]" />
+                  Gestión de Productos
+                </h1>
+                <p className="text-slate-500 mt-2 font-medium">
+                  Agrega, edita o elimina productos directamente de la base de datos.
+                </p>
               </div>
 
               <button
@@ -515,65 +419,61 @@ const AdminProductos = () => {
                             >
                               <SortableHeader header={header} />
                             </th>
-                          )
-                        )}
-                      </tr>
-                    )
-                  )}
-                </thead>
-
-                <tbody className="divide-y divide-slate-100">
-                  {table.getRowModel().rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-slate-50 transition-colors"
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <td
-                          key={cell.id}
-                          className="px-6 py-4 text-sm text-slate-700 font-medium"
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </td>
+                          ))}
+                        </tr>
                       ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {table.getRowModel().rows.map((row) => (
+                        <tr
+                          key={row.id}
+                          className="hover:bg-slate-50 transition-colors"
+                        >
+                          {row.getVisibleCells().map((cell) => (
+                            <td
+                              key={cell.id}
+                              className="px-6 py-4 text-sm text-slate-700 font-medium"
+                            >
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext()
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
 
-          {/* Pagination */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-6 border-t border-slate-100">
-            <div className="text-sm text-slate-500 font-medium">
-              Mostrando {productosPaginados.length} de{" "}
-              {totalProductos} productos
+              <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-6 border-t border-slate-100">
+                <div className="text-sm text-slate-500 font-medium">
+                  Mostrando {productosPaginados.length} de {totalProductos} productos
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => table.previousPage()}
+                    disabled={!table.getCanPreviousPage()}
+                    className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold hover:bg-slate-50 disabled:opacity-50 transition-all"
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    onClick={() => table.nextPage()}
+                    disabled={!table.getCanNextPage()}
+                    className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold hover:bg-slate-50 disabled:opacity-50 transition-all"
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </div>
             </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-                className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold hover:bg-slate-50 disabled:opacity-50 transition-all"
-              >
-                Anterior
-              </button>
-
-              <button
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-                className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold hover:bg-slate-50 disabled:opacity-50 transition-all"
-              >
-                Siguiente
-              </button>
-            </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
-    </AdminLayout>
+    </Layout>
   );
 };
 

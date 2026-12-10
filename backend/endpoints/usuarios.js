@@ -170,7 +170,8 @@ module.exports = (db, bcrypt) => {
         correo,
         rol_id,
         genero_id,
-        fecha_creacion
+        fecha_creacion,
+        num_documento
       ${sqlBase}
       ORDER BY ${columnaOrden} ${direccionOrden}, id ASC
       LIMIT ? OFFSET ?
