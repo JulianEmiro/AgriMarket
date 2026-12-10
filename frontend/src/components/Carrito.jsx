@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import { toast } from "react-hot-toast";
 import {
   MinusIcon,
@@ -9,6 +9,7 @@ import {
   ShieldCheckIcon,
   BanknotesIcon,
   UserGroupIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/outline";
 import { CarritoContext } from "../context/CarritoContext";
 import { precioAntes, formatoPrecio } from "../utils/ofertas";
@@ -26,7 +27,7 @@ const obtenerUrlImagen = (ruta) => {
  * de la grilla; en las demás páginas se usan directamente las funciones del contexto.
  */
 const Carrito = ({ Eliminar, Agregar }) => {
-  const { carrito, finalizarCompra, agregarAlCarrito, eliminarDelCarrito, setCarritoVisible } =
+  const { carrito, productos, finalizarCompra, agregarAlCarrito, eliminarDelCarrito, setCarritoVisible } =
     useContext(CarritoContext);
 
   const agregar = Agregar || agregarAlCarrito;
@@ -42,6 +43,23 @@ const Carrito = ({ Eliminar, Agregar }) => {
   const productores = new Set(
     carrito.map((item) => item.vendedor_id ?? `${item.vendedor_nombres ?? ""} ${item.vendedor_apellidos ?? ""}`.trim()).filter(Boolean)
   ).size;
+
+  // Sugerencias: productos activos con stock que no están en el carrito,
+  // primero los de las mismas categorías que ya lleva el comprador
+  const sugerencias = useMemo(() => {
+    const enCarrito = new Set(carrito.map((item) => item.id));
+    const mismaCategoria = (p) =>
+      carrito.some(
+        (item) =>
+          (item.categoria_id != null && item.categoria_id === p.categoria_id) ||
+          (item.categoria && item.categoria === p.categoria)
+      );
+
+    return (productos || [])
+      .filter((p) => Number(p.estado_id) === 1 && p.stock > 0 && !enCarrito.has(p.id))
+      .sort((a, b) => Number(mismaCategoria(b)) - Number(mismaCategoria(a)))
+      .slice(0, 3);
+  }, [productos, carrito]);
 
   const cerrar = () => setCarritoVisible(false);
 
@@ -190,6 +208,43 @@ const Carrito = ({ Eliminar, Agregar }) => {
           );
         })}
       </ul>
+
+      {/* También te puede interesar */}
+      {sugerencias.length > 0 && (
+        <section aria-labelledby="titulo-sugerencias">
+          <h3 id="titulo-sugerencias" className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#17261D]">
+            <SparklesIcon className="h-4 w-4 text-[#14432F]" />
+            También te puede interesar
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {sugerencias.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 rounded-xl border border-[#E1E8DA] bg-white p-2.5">
+                <img
+                  src={obtenerUrlImagen(p.imagen)}
+                  alt={p.nombre}
+                  className="h-12 w-12 shrink-0 rounded-lg bg-[#DCE6D3] object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-[#17261D]">{p.nombre}</p>
+                  <p className="text-xs text-[#4F6355]">
+                    {precioAntes(p) && <span className="mr-1 line-through">{formatoPrecio(precioAntes(p))}</span>}
+                    <span className="font-medium text-[#17261D]">{formatoPrecio(p.precio)}</span> / {sufijoUnidad(p)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => agregar(p)}
+                  aria-label={`Agregar ${p.nombre} al carrito`}
+                  className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-[#14432F] px-3 text-xs font-bold text-[#14432F] transition-colors hover:bg-[#14432F] hover:text-white"
+                >
+                  <PlusIcon className="h-3.5 w-3.5" />
+                  Agregar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Resumen */}
       <div className="rounded-2xl bg-[#F5F7F1] p-5">
