@@ -22,6 +22,7 @@ export const CarritoProvider = ({ children }) => {
   const [estados, setEstados] = useState([]);
   const [carrito, setCarrito] = useState(leerCarritoGuardado);
   const [carritoVisible, setCarritoVisible] = useState(false);
+  const [comprarVisible, setComprarVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState("todos");

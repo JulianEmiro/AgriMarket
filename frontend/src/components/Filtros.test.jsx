@@ -14,8 +14,8 @@ describe("Filtros", () => {
 
   it("resalta la categoría seleccionada", () => {
     render(<Filtros categorias={categorias} categoriaSeleccionada="Frutas" onCambiarCategoria={() => {}} />);
-    expect(screen.getByRole("button", { name: "Frutas" })).toHaveClass("bg-[#14432F]");
-    expect(screen.getByRole("button", { name: "Verduras" })).not.toHaveClass("bg-[#14432F]");
+    expect(screen.getByRole("button", { name: "Frutas" })).toHaveClass("bg-blue-600");
+    expect(screen.getByRole("button", { name: "Verduras" })).not.toHaveClass("bg-blue-600");
   });
 
   it("avisa la categoría elegida al hacer clic", async () => {

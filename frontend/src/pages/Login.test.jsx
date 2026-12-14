@@ -68,11 +68,12 @@ describe("Login", () => {
     expect(navigate).toHaveBeenCalledWith("/admin");
   });
 
-  it("un agricultor va a /productor-solicitudes", async () => {
+  it("cualquier otro usuario también va a /admin", async () => {
     respuesta(true, { usuario: { id: 2, rol: 3 } });
     renderizar();
     await llenarYEnviar();
-    expect(navigate).toHaveBeenCalledWith("/productor-solicitudes");
+    expect(login).toHaveBeenCalledWith({ id: 2, rol: 3 });
+    expect(navigate).toHaveBeenCalledWith("/admin");
   });
 
   it("muestra el error si las credenciales son incorrectas", async () => {
