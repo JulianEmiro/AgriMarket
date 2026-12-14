@@ -17,5 +17,18 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', siteUrl),
       },
     ],
+    // Configuración de pruebas (Vitest + Testing Library)
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      setupFiles: './src/test/setup.js',
+      css: false,
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'html'],          // tabla en consola + reporte web en /coverage
+        // Sin "include": solo se miden los archivos que usan los tests
+        exclude: ['src/**/*.test.{js,jsx}', 'src/test/**', 'src/main.jsx'],
+      },
+    },
   }
 })
